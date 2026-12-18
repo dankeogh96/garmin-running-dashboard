@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+# Secrets - never commit these
+garmin_tokens.b64
+.tokens_refreshed

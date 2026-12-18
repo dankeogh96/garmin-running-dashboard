@@ -1,0 +1,69 @@
+name: Sync Garmin runs
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: garmin-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Sync new runs from Garmin
+        env:
+          GARMIN_TOKENS: ${{ secrets.GARMIN_TOKENS }}
+        run: python sync_garmin.py
+
+      # Runs before anything else can fail, so a rotated token is never lost.
+      # GITHUB_TOKEN cannot write secrets, so this needs a personal access token
+      # stored as the secret GH_PAT (see README / setup notes).
+      - name: Update GARMIN_TOKENS secret if tokens refreshed
+        if: hashFiles('.tokens_refreshed') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: gh secret set GARMIN_TOKENS --repo "$GITHUB_REPOSITORY" < .tokens_refreshed
+
+      - name: Detect changes to runs.json
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain -- data/runs.json)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build dashboard
+        if: steps.changes.outputs.changed == 'true'
+        run: python build_dashboard.py
+
+      - name: Commit and push
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/runs.json index.html
+          git commit -m "Update runs"
+          git pull --rebase
+          git push
+
+      - name: Remove token file
+        if: always()
+        run: rm -f .tokens_refreshed
