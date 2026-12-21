@@ -108,7 +108,7 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
   <div class="chart-grid">
     <section class="panel">
       <div class="toolbar"><h2>Weekly distance</h2><div class="chart-controls" id="week-controls">
-        <button class="chip" data-weeks="4">4W</button><button class="chip" data-weeks="8">8W</button><button class="chip active" data-weeks="12">12W</button><button class="chip" data-weeks="26">26W</button>
+        <button class="chip" data-weeks="4">4W</button><button class="chip active" data-weeks="8">8W</button><button class="chip" data-weeks="12">12W</button><button class="chip" data-weeks="26">26W</button>
       </div></div>
       <div class="chart-box"><canvas id="weekly"></canvas></div>
     </section>
@@ -151,7 +151,7 @@ const val = (v,suffix="") => (v===null||v===undefined)?"–":v+suffix;
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const typeLabel = t => ({running:"Road",trail_running:"Trail"}[t]||"Run");
 const runs = RUNS.map(r=>({...r,date:new Date(r.start)})).sort((a,b)=>b.date-a.date);
-let weeklyChartInstance, paceChartInstance, selectedWeeks=12, selectedType="all";
+let weeklyChartInstance, paceChartInstance, selectedWeeks=8, selectedType="all";
 
 function weekStart(d) {
   const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
@@ -175,7 +175,7 @@ function renderRaces() {
   const today=new Date(); today.setHours(0,0,0,0);
   const items=RACES.map(r=>{
     const d=new Date(r.date+"T00:00:00");
-    return {...r,days:Math.ceil((d-today)/86400000)};
+    return {...r,dateObj:d,days:Math.ceil((d-today)/86400000)};
   });
   const next=items.find(r=>r.days>=0);
   document.getElementById("races").innerHTML=items.map(r=>{
@@ -184,7 +184,7 @@ function renderRaces() {
     return `<article class="race-card ${r===next?"next":""}">
       <div class="race-top"><span class="race-tag">${esc(r.kind)}</span>${r===next?'<span class="race-tag">NEXT UP</span>':""}</div>
       <div style="font-weight:750;margin-top:8px">${esc(r.name)}</div>
-      <div class="race-date">${d.toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</div>
+      <div class="race-date">${r.dateObj.toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</div>
       <div class="race-days">${count}</div><div class="race-status">${status}</div>
     </article>`;
   }).join("");
