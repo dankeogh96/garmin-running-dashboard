@@ -102,9 +102,14 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
 .drawer-stat strong { display:block; margin-top:5px; font-size:20px; }
 .drawer-section { margin-top:24px; }
 .drawer-section h3 { font-size:14px; margin:0 0 12px; }
-.drawer-laps { width:100%; border-collapse:collapse; font-size:12px; }
-.drawer-laps th,.drawer-laps td { padding:9px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
-.drawer-laps th:first-child,.drawer-laps td:first-child { text-align:left; }
+.drawer-laps { width:100%; min-width:0; table-layout:fixed; border-collapse:collapse; font-size:11px; }
+.drawer-laps th,.drawer-laps td { padding:8px 3px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; overflow:hidden; }
+.drawer-laps th:first-child,.drawer-laps td:first-child { text-align:left; width:13%; }
+.drawer-laps th:nth-child(2),.drawer-laps td:nth-child(2) { width:23%; }
+.drawer-laps th:nth-child(3),.drawer-laps td:nth-child(3) { width:20%; }
+.drawer-laps th:nth-child(4),.drawer-laps td:nth-child(4) { width:22%; }
+.drawer-laps th:nth-child(5),.drawer-laps td:nth-child(5) { width:22%; }
+.drawer-laps th { font-size:9px; letter-spacing:0; }
 .drawer-empty { color:var(--muted); font-size:12px; line-height:1.6; padding:13px; background:var(--surface-2); border-radius:9px; }
 @media(max-width:560px) { .activity-drawer{padding:20px 16px;} .drawer-stats{gap:8px;} .drawer-stat{padding:11px;} .drawer-stat strong{font-size:18px;} }
 @media(max-width:850px) { .cards{grid-template-columns:repeat(2,minmax(0,1fr));} .chart-grid{grid-template-columns:1fr;} .races{grid-template-columns:1fr;} }
@@ -320,9 +325,9 @@ function openActivityDrawer(r) {
     </tr>`).join("");
 
   document.getElementById("drawer-laps").innerHTML = laps.length
-    ? `<div class="scroll"><table class="drawer-laps">
-        <thead><tr><th>Lap</th><th>Distance</th><th>Time</th><th>Pace</th><th>Avg HR</th></tr></thead>
-        <tbody>${lapRows}</tbody></table></div>`
+    ? `<table class="drawer-laps">
+        <thead><tr><th>Lap</th><th>km</th><th>Time</th><th>Pace</th><th>HR</th></tr></thead>
+        <tbody>${lapRows}</tbody></table>`
     : `<div class="drawer-empty">No lap or split data is available for this activity. This is normal for manually imported GPX runs.</div>`;
 
   drawer.classList.add("open");
