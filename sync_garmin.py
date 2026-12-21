@@ -18,7 +18,8 @@ from pathlib import Path
 
 from garminconnect import Garmin
 
-RUN_TYPES = {"running", "trail_running", "treadmill_running"}
+RUN_TYPES = {"running", "trail_running"}
+START_DATE = "2026-11-01"
 DATA_FILE = Path("data/runs.json")
 TOKEN_OUT = Path(".tokens_refreshed")
 PAGE = 50
@@ -99,17 +100,30 @@ def build_run(activity: dict, laps: list) -> dict:
 
 def fetch_recent_runs(api, max_scan: int) -> list:
     found, start = [], 0
+
     while start < max_scan:
         page = api.get_activities(start, min(PAGE, max_scan - start))
+
         if not page:
             break
+
         for act in page:
             type_key = (act.get("activityType") or {}).get("typeKey")
-            if type_key in RUN_TYPES:
-                found.append(act)
+            activity_date = (act.get("startTimeLocal") or "")[:10]
+
+            if type_key not in RUN_TYPES:
+                continue
+
+            if activity_date < START_DATE:
+                continue
+
+            found.append(act)
+
         if len(page) < PAGE:
             break
+
         start += PAGE
+
     return found
 
 
