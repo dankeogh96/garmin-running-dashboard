@@ -114,6 +114,7 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
 .drawer-run-meta { flex-shrink:0; text-align:right; line-height:1.6; }
 .drawer-run-arrow { color:var(--cyan); font-size:18px; }
 .drawer-close { border:1px solid var(--line); background:var(--surface-2); color:var(--text); border-radius:9px; width:38px; height:38px; font-size:22px; cursor:pointer; }
+.drawer-stats[hidden] { display:none; }
 .drawer-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:18px 0 24px; }
 .drawer-stat { background:var(--surface-2); border:1px solid var(--line); border-radius:11px; padding:13px; }
 .drawer-stat span { display:block; color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
