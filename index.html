@@ -71,6 +71,22 @@ tr.laps table { min-width:680px; }
 tr.laps table th,tr.laps table td { padding:7px 8px; font-size:11px; }
 .empty { color:var(--muted); text-align:center; padding:36px 0; }
 footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
+.block-note { color:var(--muted); font-size:11px; margin-top:5px; }
+.calendar-head { display:flex; align-items:center; gap:9px; }
+.calendar-head strong { min-width:125px; text-align:center; font-size:13px; }
+.calendar-nav { border:1px solid var(--line); background:var(--surface-2); color:var(--text); border-radius:8px; padding:5px 10px; cursor:pointer; }
+.calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
+.calendar-weekday { text-align:center; color:var(--muted); font-size:10px; padding:7px 0; font-weight:700; }
+.calendar-day { min-height:62px; border:1px solid transparent; border-radius:9px; background:rgba(23,36,58,.65); color:var(--text); padding:7px 4px; text-align:center; cursor:pointer; font:inherit; }
+.calendar-day:hover { border-color:var(--blue); background:rgba(77,163,255,.12); }
+.calendar-day.muted { opacity:.28; cursor:default; }
+.calendar-day.today { border-color:var(--blue); }
+.calendar-day.has-run { background:rgba(73,212,232,.12); border-color:rgba(73,212,232,.35); }
+.calendar-day .day-num { display:block; font-size:12px; }
+.calendar-day .day-runs { display:block; color:var(--cyan); font-size:9px; font-weight:750; margin-top:5px; }
+.calendar-detail { min-height:42px; margin-top:12px; padding:10px 12px; border-radius:9px; background:rgba(4,11,22,.28); color:var(--muted); font-size:12px; }
+.calendar-detail strong { color:var(--text); }
+.calendar-run { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-top:1px solid var(--line); }
 @media(max-width:850px) { .cards{grid-template-columns:repeat(2,minmax(0,1fr));} .chart-grid{grid-template-columns:1fr;} .races{grid-template-columns:1fr;} }
 @media(max-width:560px) { main{padding:24px 14px 42px;} header{flex-direction:column;} .sync-pill{align-self:flex-start;} .card{padding:14px;min-height:100px;} .panel{padding:14px;} .chart-box{height:245px;} .section-title{align-items:flex-start;flex-direction:column;} }
 </style>
@@ -95,6 +111,28 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
 
   <div class="section-title"><h2>Race countdown</h2><span class="section-note">The next start line is getting closer.</span></div>
   <section class="races" id="races"></section>
+
+  <div class="section-title"><h2>Training block</h2><span class="section-note">Started 9 November 2026 · Target: 2 runs per week</span></div>
+  <div class="cards" id="block-cards">
+    <div class="card"><div class="label">Runs in block</div><div class="value" id="block-runs">–</div><div class="block-note" id="block-runs-note"></div></div>
+    <div class="card"><div class="label">This week</div><div class="value" id="block-week">–</div><div class="block-note">Target: 2 runs</div></div>
+    <div class="card"><div class="label">Weeks on target</div><div class="value" id="block-consistency">–</div><div class="block-note" id="block-consistency-note"></div></div>
+    <div class="card"><div class="label">Running time</div><div class="value" id="block-time">–</div><div class="block-note">Since the training block began</div></div>
+  </div>
+
+  <div class="section-title"><h2>Running calendar</h2><span class="section-note">Select a day to see its runs.</span></div>
+  <section class="panel">
+    <div class="toolbar">
+      <h2 style="margin:0">Activity calendar</h2>
+      <div class="calendar-head">
+        <button class="calendar-nav" id="calendar-prev" aria-label="Previous month">‹</button>
+        <strong id="calendar-month"></strong>
+        <button class="calendar-nav" id="calendar-next" aria-label="Next month">›</button>
+      </div>
+    </div>
+    <div class="calendar-grid" id="calendar-grid"></div>
+    <div class="calendar-detail" id="calendar-detail">Choose a day to inspect your running activity.</div>
+  </section>
 
   <div class="section-title"><h2>Training trends</h2><span class="section-note">Select a time window to explore your training.</span></div>
   <div class="chart-grid">
@@ -133,6 +171,8 @@ const RACES = [
   {name:"Dublin Half Marathon", date:"2027-05-02", kind:"Half marathon"},
   {name:"Gaelforce West 68", date:"2027-06-12", kind:"Adventure race"}
 ];
+const BLOCK_START = "2026-11-09";
+const WEEKLY_TARGET = 2;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const pad = n => String(n).padStart(2,"0");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -181,6 +221,68 @@ function renderRaces() {
     </article>`;
   }).join("");
 }
+function renderTrainingBlock() {
+  const start = new Date(BLOCK_START + "T00:00:00");
+  const today = new Date(); today.setHours(0,0,0,0);
+  const currentWeek = weekStart(today);
+  const blockRuns = runs.filter(r => ymd(r.date) >= BLOCK_START);
+  const thisWeekRuns = blockRuns.filter(r => ymd(weekStart(r.date)) === ymd(currentWeek)).length;
+  const completedWeeks = Math.max(0, Math.floor((currentWeek - start) / 604800000));
+  let hitWeeks = 0;
+  for (let i=0; i<completedWeeks; i++) {
+    const ws = new Date(start); ws.setDate(ws.getDate()+i*7);
+    const we = new Date(ws); we.setDate(we.getDate()+7);
+    const count = blockRuns.filter(r => r.date >= ws && r.date < we).length;
+    if (count >= WEEKLY_TARGET) hitWeeks++;
+  }
+  const totalSeconds = blockRuns.reduce((sum,r)=>sum+(r.duration_s||0),0);
+  const hours = totalSeconds/3600;
+  document.getElementById("block-runs").textContent = blockRuns.length;
+  document.getElementById("block-runs-note").textContent = `${completedWeeks*WEEKLY_TARGET} target runs across completed weeks`;
+  document.getElementById("block-week").textContent = `${thisWeekRuns}/${WEEKLY_TARGET}`;
+  document.getElementById("block-consistency").textContent = `${hitWeeks}/${completedWeeks}`;
+  document.getElementById("block-consistency-note").textContent = completedWeeks ? `${Math.round(hitWeeks/completedWeeks*100)}% of completed weeks hit target` : "No completed weeks yet";
+  document.getElementById("block-time").textContent = `${hours.toFixed(1)}h`;
+}
+
+let calendarMonth = new Date();
+calendarMonth = new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1);
+
+function renderCalendarDetail(dateKey) {
+  const dayRuns = runs.filter(r=>ymd(r.date)===dateKey);
+  const d = new Date(dateKey+"T00:00:00");
+  const heading = d.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const detail = document.getElementById("calendar-detail");
+  if (!dayRuns.length) {
+    detail.innerHTML = `<strong>${esc(heading)}</strong><div>No runs logged.</div>`;
+    return;
+  }
+  detail.innerHTML = `<strong>${esc(heading)} · ${dayRuns.length} ${dayRuns.length===1?"run":"runs"}</strong>` +
+    dayRuns.map(r=>`<div class="calendar-run"><span>${esc(typeLabel(r.type))} · ${Number(r.distance_km||0).toFixed(2)} km</span><span>${fmtTime(r.duration_s)} · ${fmtPace(r.avg_pace_s_per_km)}/km</span></div>`).join("");
+}
+
+function renderCalendar() {
+  const year=calendarMonth.getFullYear(), month=calendarMonth.getMonth();
+  document.getElementById("calendar-month").textContent=calendarMonth.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  const first=new Date(year,month,1), days=new Date(year,month+1,0).getDate();
+  const offset=(first.getDay()+6)%7;
+  const todayKey=ymd(new Date());
+  const counts={};
+  for(const r of runs) {
+    const key=ymd(r.date);
+    if(key>=BLOCK_START) counts[key]=(counts[key]||0)+1;
+  }
+  const grid=document.getElementById("calendar-grid");
+  const weekdays=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  grid.innerHTML=weekdays.map(d=>`<div class="calendar-weekday">${d}</div>`).join("");
+  for(let i=0;i<offset;i++) grid.insertAdjacentHTML("beforeend",'<div></div>');
+  for(let day=1;day<=days;day++) {
+    const d=new Date(year,month,day), key=ymd(d), count=counts[key]||0;
+    const classes=["calendar-day",key===todayKey?"today":"",count?"has-run":""].filter(Boolean).join(" ");
+    grid.insertAdjacentHTML("beforeend",`<button class="${classes}" data-date="${key}"><span class="day-num">${day}</span>${count?`<span class="day-runs">${count} ${count===1?"run":"runs"}</span>`:""}</button>`);
+  }
+}
+
 function weeklyChart() {
   const start=weekStart(new Date()),keys=[],labels=[];
   for(let i=selectedWeeks-1;i>=0;i--) {
@@ -248,7 +350,13 @@ document.getElementById("type-controls").addEventListener("click",e=>{
   document.querySelectorAll("#type-controls .chip").forEach(x=>x.classList.toggle("active",x===b));
   renderTable();
 });
-summary(); renderRaces(); weeklyChart(); paceHrChart(); renderTable();
+document.getElementById("calendar-prev").addEventListener("click",()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendar();});
+document.getElementById("calendar-next").addEventListener("click",()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendar();});
+document.getElementById("calendar-grid").addEventListener("click",e=>{
+  const day=e.target.closest("button[data-date]");
+  if(day) renderCalendarDetail(day.dataset.date);
+});
+summary(); renderRaces(); renderTrainingBlock(); renderCalendar(); weeklyChart(); paceHrChart(); renderTable();
 </script>
 </body>
 </html>
