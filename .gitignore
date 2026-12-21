@@ -9,3 +9,4 @@ garmin_tokens.b64
 
 # Private Strava GPX imports
 strava_imports/
+build_dashboard.py.backup
