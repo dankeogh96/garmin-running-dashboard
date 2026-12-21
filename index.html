@@ -95,6 +95,16 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
 .activity-drawer.open { transform:translateX(0); }
 .drawer-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:22px; }
 .drawer-head h2 { margin:5px 0 0; font-size:23px; }
+.drawer-back { display:inline-flex; align-items:center; gap:7px; margin:0 0 14px; padding:8px 11px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--cyan); font:inherit; font-size:12px; cursor:pointer; }
+.drawer-back[hidden],.drawer-picker[hidden] { display:none; }
+.drawer-picker { display:flex; flex-direction:column; gap:9px; margin-top:8px; }
+.drawer-run { display:flex; width:100%; align-items:center; justify-content:space-between; gap:14px; padding:14px; border:1px solid var(--line); border-radius:11px; background:var(--surface-2); color:var(--text); font:inherit; text-align:left; cursor:pointer; transition:border-color .15s,background .15s; }
+.drawer-run:hover { border-color:var(--cyan); background:rgba(73,212,232,.07); }
+.drawer-run-main { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.drawer-run-main strong { font-size:14px; }
+.drawer-run-main span,.drawer-run-meta { color:var(--muted); font-size:11px; }
+.drawer-run-meta { flex-shrink:0; text-align:right; line-height:1.6; }
+.drawer-run-arrow { color:var(--cyan); font-size:18px; }
 .drawer-close { border:1px solid var(--line); background:var(--surface-2); color:var(--text); border-radius:9px; width:38px; height:38px; font-size:22px; cursor:pointer; }
 .drawer-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:18px 0 24px; }
 .drawer-stat { background:var(--surface-2); border:1px solid var(--line); border-radius:11px; padding:13px; }
@@ -258,8 +268,10 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
     </div>
     <button class="drawer-close" id="drawer-close" aria-label="Close activity details">×</button>
   </div>
+  <button class="drawer-back" id="drawer-back" type="button" hidden>← Back to weekly runs</button>
+  <div class="drawer-picker" id="drawer-picker" hidden></div>
   <div class="drawer-stats" id="drawer-stats"></div>
-  <section class="drawer-section">
+  <section class="drawer-section" id="drawer-lap-section">
     <h3>Splits &amp; laps</h3>
     <div id="drawer-laps"></div>
   </section>
@@ -288,6 +300,8 @@ const runs = RUNS.map(r=>({...r,date:new Date(r.start)})).sort((a,b)=>b.date-a.d
 let weeklyChartInstance, paceChartInstance, selectedWeeks=8, selectedType="all";
 let performanceCharts = {};
 let performanceRendered = false;
+let selectedWeekRuns = null;
+let selectedWeekLabel = "";
 
 function weekStart(d) {
   const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
@@ -353,9 +367,44 @@ let calendarMonth = new Date();
 calendarMonth = new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1);
 
 
+function openWeekRunPicker(weekRuns, label) {
+  if (!weekRuns.length) return;
+  selectedWeekRuns = weekRuns;
+  selectedWeekLabel = label;
+
+  document.getElementById("drawer-title").textContent = "Weekly runs";
+  document.getElementById("drawer-date").textContent =
+    `${label} · ${weekRuns.length} ${weekRuns.length === 1 ? "run" : "runs"}`;
+
+  document.getElementById("drawer-picker").innerHTML = weekRuns.map(r => `
+    <button type="button" class="drawer-run" data-run-id="${esc(r.id)}">
+      <span class="drawer-run-main">
+        <strong>${esc(r.date.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}))} · ${esc(typeLabel(r.type))}</strong>
+        <span>${fmtTime(r.duration_s)} duration</span>
+      </span>
+      <span class="drawer-run-meta">${Number(r.distance_km||0).toFixed(2)} km<br>${fmtPace(r.avg_pace_s_per_km)}/km</span>
+      <span class="drawer-run-arrow">›</span>
+    </button>`).join("");
+
+  document.getElementById("drawer-picker").hidden = false;
+  document.getElementById("drawer-stats").hidden = true;
+  document.getElementById("drawer-lap-section").hidden = true;
+  document.getElementById("drawer-back").hidden = true;
+
+  document.getElementById("activity-drawer").classList.add("open");
+  document.getElementById("drawer-backdrop").classList.add("open");
+  document.getElementById("activity-drawer").setAttribute("aria-hidden","false");
+  document.body.style.overflow = "hidden";
+}
+
 function openActivityDrawer(r) {
   const drawer = document.getElementById("activity-drawer");
   const backdrop = document.getElementById("drawer-backdrop");
+
+  document.getElementById("drawer-picker").hidden = true;
+  document.getElementById("drawer-stats").hidden = false;
+  document.getElementById("drawer-lap-section").hidden = false;
+  document.getElementById("drawer-back").hidden = !selectedWeekRuns;
 
   document.getElementById("drawer-title").textContent =
     `${Number(r.distance_km||0).toFixed(2)} km ${typeLabel(r.type)} run`;
@@ -399,6 +448,8 @@ function openActivityDrawer(r) {
 }
 
 function closeActivityDrawer() {
+  selectedWeekRuns = null;
+  selectedWeekLabel = "";
   document.getElementById("activity-drawer").classList.remove("open");
   document.getElementById("drawer-backdrop").classList.remove("open");
   document.getElementById("activity-drawer").setAttribute("aria-hidden","true");
@@ -407,6 +458,15 @@ function closeActivityDrawer() {
 
 document.getElementById("drawer-close").addEventListener("click",closeActivityDrawer);
 document.getElementById("drawer-backdrop").addEventListener("click",closeActivityDrawer);
+document.getElementById("drawer-back").addEventListener("click",()=>{
+  if(selectedWeekRuns) openWeekRunPicker(selectedWeekRuns,selectedWeekLabel);
+});
+document.getElementById("drawer-picker").addEventListener("click",e=>{
+  const button=e.target.closest("button[data-run-id]");
+  if(!button)return;
+  const run=selectedWeekRuns?.find(r=>String(r.id)===button.dataset.runId);
+  if(run)openActivityDrawer(run);
+});
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape") closeActivityDrawer();
 });
@@ -457,7 +517,20 @@ function weeklyChart() {
   if(weeklyChartInstance) weeklyChartInstance.destroy();
   weeklyChartInstance=new Chart(document.getElementById("weekly"),{
     type:"bar",data:{labels,datasets:[{label:"Distance",data:keys.map(k=>+totals[k].toFixed(1)),backgroundColor:"rgba(77,163,255,.82)",hoverBackgroundColor:"#75b8ff",borderRadius:7,borderSkipped:false,maxBarThickness:34}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{title:i=>"Week of "+i[0].label,label:c=>`${c.parsed.y} km`}}},
+    options:{responsive:true,maintainAspectRatio:false,
+      onClick:(event,elements)=>{
+        if(!elements.length)return;
+        const key=keys[elements[0].index];
+        const weekRuns=runs.filter(r=>ymd(weekStart(r.date))===key).sort((a,b)=>b.date-a.date);
+        if(weekRuns.length) {
+          const label="Week of "+new Date(key+"T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"});
+          openWeekRunPicker(weekRuns,label);
+        }
+      },
+      onHover:(event,elements)=>{
+        event.native.target.style.cursor=elements.length?"pointer":"default";
+      },
+      plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{title:i=>"Week of "+i[0].label,label:c=>`${c.parsed.y} km`}}},
       scales:{y:{beginAtZero:true,title:{display:true,text:"km",color:css("--muted")},grid:{color:"rgba(145,164,191,.12)"},ticks:{color:css("--muted")}},x:{grid:{display:false},ticks:{color:css("--muted"),maxRotation:0,autoSkip:true}}}}
   });
 }
@@ -469,7 +542,15 @@ function paceHrChart() {
       {label:"Pace (min/km)",data:pts.map(r=>r.avg_pace_s_per_km),yAxisID:"yPace",borderColor:"#58a6ff",backgroundColor:"rgba(88,166,255,.12)",tension:.3,pointRadius:3,pointHoverRadius:5,borderWidth:2},
       {label:"Avg HR (bpm)",data:pts.map(r=>r.avg_hr),yAxisID:"yHr",borderColor:"#49d4e8",backgroundColor:"#49d4e8",tension:.3,pointRadius:3,pointHoverRadius:5,borderWidth:2,spanGaps:true}
     ]},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"nearest",intersect:true},
+      onClick:(event,elements)=>{
+        if(!elements.length)return;
+        const r=pts[elements[0].index];
+        if(r)openActivityDrawer(r);
+      },
+      onHover:(event,elements)=>{
+        event.native.target.style.cursor=elements.length?"pointer":"default";
+      },
       plugins:{legend:{labels:{color:css("--muted"),usePointStyle:true,boxWidth:7}},tooltip:{callbacks:{label:c=>c.dataset.yAxisID==="yPace"?`Pace ${fmtPace(c.parsed.y)}/km`:`Avg HR ${c.parsed.y??"–"} bpm`}}},
       scales:{yPace:{position:"left",reverse:true,title:{display:true,text:"Pace · min/km",color:css("--muted")},ticks:{color:css("--muted"),callback:v=>fmtPace(v)},grid:{color:"rgba(145,164,191,.12)"}},
         yHr:{position:"right",title:{display:true,text:"Heart rate · bpm",color:css("--muted")},ticks:{color:css("--muted")},grid:{drawOnChartArea:false}},
@@ -538,6 +619,21 @@ function renderPerformance() {
       {type:"line",label:"Target",data:labels.map(() => WEEKLY_TARGET),borderColor:"#49d4e8",borderDash:[6,5],borderWidth:2,pointRadius:0,fill:false}
     ]},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
+      onClick:(event,elements)=>{
+        if(!elements.length)return;
+        const ws=new Date(firstWeek);
+        ws.setDate(ws.getDate()+elements[0].index*7);
+        const we=new Date(ws);
+        we.setDate(we.getDate()+7);
+        const weekRuns=blockRuns.filter(r=>r.date>=ws&&r.date<we).sort((a,b)=>b.date-a.date);
+        if(weekRuns.length) {
+          const label="Week of "+ws.toLocaleDateString(undefined,{day:"numeric",month:"short"});
+          openWeekRunPicker(weekRuns,label);
+        }
+      },
+      onHover:(event,elements)=>{
+        event.native.target.style.cursor=elements.length?"pointer":"default";
+      },
       plugins:{legend:{labels:{color:chartText,usePointStyle:true,boxWidth:7}}},
       scales:{...commonScales,y:{...commonScales.y,ticks:{color:chartText,stepSize:1,precision:0}}}}
   });
@@ -546,6 +642,21 @@ function renderPerformance() {
     type:"bar",
     data:{labels,datasets:[{label:"Hours",data:hours,backgroundColor:"rgba(73,212,232,.72)",hoverBackgroundColor:"#49d4e8",borderRadius:7,borderSkipped:false,maxBarThickness:34}]},
     options:{responsive:true,maintainAspectRatio:false,
+      onClick:(event,elements)=>{
+        if(!elements.length)return;
+        const ws=new Date(firstWeek);
+        ws.setDate(ws.getDate()+elements[0].index*7);
+        const we=new Date(ws);
+        we.setDate(we.getDate()+7);
+        const weekRuns=blockRuns.filter(r=>r.date>=ws&&r.date<we).sort((a,b)=>b.date-a.date);
+        if(weekRuns.length) {
+          const label="Week of "+ws.toLocaleDateString(undefined,{day:"numeric",month:"short"});
+          openWeekRunPicker(weekRuns,label);
+        }
+      },
+      onHover:(event,elements)=>{
+        event.native.target.style.cursor=elements.length?"pointer":"default";
+      },
       plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(1)} hours`}}},
       scales:{...commonScales,y:{...commonScales.y,title:{display:true,text:"Hours",color:chartText}}}}
   });
@@ -556,6 +667,14 @@ function renderPerformance() {
     data:{labels:paceRuns.map(r=>r.date.toLocaleDateString(undefined,{month:"short",day:"numeric"})),
       datasets:[{label:"Average pace",data:paceRuns.map(r=>r.avg_pace_s_per_km),borderColor:"#58a6ff",backgroundColor:"rgba(88,166,255,.12)",tension:.3,pointRadius:3,pointHoverRadius:5,borderWidth:2}]},
     options:{responsive:true,maintainAspectRatio:false,
+      onClick:(event,elements)=>{
+        if(!elements.length)return;
+        const r=paceRuns[elements[0].index];
+        if(r)openActivityDrawer(r);
+      },
+      onHover:(event,elements)=>{
+        event.native.target.style.cursor=elements.length?"pointer":"default";
+      },
       plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${fmtPace(c.parsed.y)} /km`}}},
       scales:{y:{reverse:true,grid:{color:grid},ticks:{color:chartText,callback:v=>fmtPace(v)},title:{display:true,text:"Pace · min/km",color:chartText}},
         x:{grid:{display:false},ticks:{color:chartText,maxTicksLimit:8}}}}
@@ -567,6 +686,14 @@ function renderPerformance() {
     data:{datasets:[{label:"Run",data:hrRuns.map(r=>({x:r.avg_pace_s_per_km,y:r.avg_hr})),
       backgroundColor:"rgba(73,212,232,.8)",borderColor:"#49d4e8",pointRadius:5,pointHoverRadius:7}]},
     options:{responsive:true,maintainAspectRatio:false,
+      onClick:(event,elements)=>{
+        if(!elements.length)return;
+        const r=hrRuns[elements[0].index];
+        if(r)openActivityDrawer(r);
+      },
+      onHover:(event,elements)=>{
+        event.native.target.style.cursor=elements.length?"pointer":"default";
+      },
       plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${fmtPace(c.parsed.x)} /km · ${c.parsed.y} bpm`}}},
       scales:{x:{type:"linear",reverse:true,grid:{color:grid},ticks:{color:chartText,callback:v=>fmtPace(v)},title:{display:true,text:"Pace · min/km",color:chartText}},
         y:{beginAtZero:false,grid:{color:grid},ticks:{color:chartText},title:{display:true,text:"Average HR · bpm",color:chartText}}}}
