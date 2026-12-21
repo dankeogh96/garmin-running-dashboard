@@ -6,3 +6,6 @@ __pycache__/
 # Secrets - never commit these
 garmin_tokens.b64
 .tokens_refreshed
+
+# Private Strava GPX imports
+strava_imports/

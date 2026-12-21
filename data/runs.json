@@ -296,6 +296,19 @@
   ]
  },
  {
+  "id": -71107884050148,
+  "start": "2026-12-08T05:35:28",
+  "type": "running",
+  "distance_km": 8.809,
+  "duration_s": 3561.0,
+  "avg_pace_s_per_km": 404.2,
+  "avg_hr": null,
+  "max_hr": null,
+  "elevation_gain_m": null,
+  "cadence_spm": null,
+  "laps": []
+ },
+ {
   "id": 25289325295,
   "start": "2026-12-04T12:21:13",
   "type": "running",
@@ -368,6 +381,45 @@
     "cadence_spm": 164.0
    }
   ]
+ },
+ {
+  "id": -66929599195147,
+  "start": "2026-12-01T17:11:46",
+  "type": "running",
+  "distance_km": 4.885,
+  "duration_s": 1804.0,
+  "avg_pace_s_per_km": 369.3,
+  "avg_hr": null,
+  "max_hr": null,
+  "elevation_gain_m": null,
+  "cadence_spm": null,
+  "laps": []
+ },
+ {
+  "id": -170343047632649,
+  "start": "2026-11-28T10:36:55",
+  "type": "running",
+  "distance_km": 6.695,
+  "duration_s": 2720.0,
+  "avg_pace_s_per_km": 406.2,
+  "avg_hr": null,
+  "max_hr": null,
+  "elevation_gain_m": null,
+  "cadence_spm": null,
+  "laps": []
+ },
+ {
+  "id": -169842597341406,
+  "start": "2026-11-27T12:25:11",
+  "type": "running",
+  "distance_km": 5.055,
+  "duration_s": 1801.0,
+  "avg_pace_s_per_km": 356.3,
+  "avg_hr": null,
+  "max_hr": null,
+  "elevation_gain_m": null,
+  "cadence_spm": null,
+  "laps": []
  },
  {
   "id": 25159922412,
@@ -506,6 +558,19 @@
     "cadence_spm": 153.0
    }
   ]
+ },
+ {
+  "id": -74940815760088,
+  "start": "2026-11-13T12:05:41",
+  "type": "running",
+  "distance_km": 4.657,
+  "duration_s": 1788.0,
+  "avg_pace_s_per_km": 383.9,
+  "avg_hr": null,
+  "max_hr": null,
+  "elevation_gain_m": null,
+  "cadence_spm": null,
+  "laps": []
  },
  {
   "id": 25034020026,

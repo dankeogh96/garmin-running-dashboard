@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a self-contained index.html from data/runs.json (Chart.js via CDN)."""
+"""Generate a polished, self-contained blue-themed running dashboard."""
 import json
 from pathlib import Path
 
@@ -11,187 +11,271 @@ TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Running Dashboard</title>
+<meta name="theme-color" content="#0b1220">
+<title>Running Analytics</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#6b7686; --line:#e3e7ee;
-          --accent:#2563eb; --accent2:#e4572e; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#12151b; --card:#1a1f27; --text:#e8ecf2; --muted:#8c97a8; --line:#2a313c;
-            --accent:#6ea0ff; --accent2:#ff8a65; }
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-         background:var(--bg); color:var(--text); }
-  main { max-width:1000px; margin:0 auto; padding:20px 16px 48px; }
-  h1 { font-size:22px; margin:8px 0 2px; }
-  .sub { color:var(--muted); margin:0 0 20px; font-size:13px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
-  .card, .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
-  .card .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
-  .card .value { font-size:26px; font-weight:650; margin-top:4px; font-variant-numeric:tabular-nums; }
-  .card .unit { font-size:13px; color:var(--muted); font-weight:400; margin-left:3px; }
-  .panel { margin-bottom:16px; }
-  .panel h2 { font-size:15px; margin:0 0 10px; }
-  .chart-box { position:relative; height:260px; }
-  .scroll { overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-  th, td { text-align:right; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align:left; }
-  th { color:var(--muted); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
-  tr.run { cursor:pointer; }
-  tr.run:hover { background:color-mix(in srgb, var(--accent) 8%, transparent); }
-  tr.run td:first-child::before { content:"\25B8"; display:inline-block; width:14px; color:var(--muted); }
-  tr.run.open td:first-child::before { content:"\25BE"; }
-  tr.laps > td { background:color-mix(in srgb, var(--text) 3%, transparent); padding:6px 10px 12px 28px; }
-  tr.laps table th, tr.laps table td { padding:4px 8px; font-size:13px; }
-  tr.laps table th:first-child, tr.laps table td:first-child { text-align:right; }
-  .empty { color:var(--muted); text-align:center; padding:40px 0; }
+:root {
+  color-scheme: dark;
+  --bg:#0b1220; --surface:#111c2e; --surface-2:#17243a; --surface-3:#1d2d47;
+  --text:#edf4ff; --muted:#91a4bf; --line:#263955;
+  --blue:#4da3ff; --blue-bright:#75b8ff; --cyan:#49d4e8;
+  --orange:#ffad66; --green:#51d6a2; --shadow:0 14px 36px rgba(0,0,0,.22);
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; color:var(--text); background:
+    radial-gradient(ellipse at 12% -10%, rgba(43,119,210,.20), transparent 38%),
+    radial-gradient(ellipse at 100% 0%, rgba(38,190,218,.08), transparent 30%), var(--bg);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
+main { width:min(1180px,100%); margin:0 auto; padding:34px 24px 64px; }
+header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; margin-bottom:25px; }
+.eyebrow { color:var(--blue-bright); font-size:11px; font-weight:750; letter-spacing:.16em; text-transform:uppercase; }
+h1 { margin:5px 0 3px; font-size:clamp(27px,4vw,36px); line-height:1.15; letter-spacing:-.04em; }
+.sub { margin:0; color:var(--muted); font-size:13px; }
+.sync-pill { display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid rgba(81,214,162,.25); border-radius:999px; background:rgba(81,214,162,.08); color:#8ce8c2; font-size:11px; font-weight:700; white-space:nowrap; }
+.sync-dot { width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 12px rgba(81,214,162,.65); }
+.section-title { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:28px 0 12px; }
+.section-title h2 { margin:0; font-size:15px; letter-spacing:-.01em; }
+.section-note { color:var(--muted); font-size:12px; }
+.cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; }
+.card,.panel,.race-card { background:linear-gradient(145deg,rgba(23,36,58,.98),rgba(17,28,46,.98)); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
+.card { padding:17px 18px; min-height:112px; position:relative; overflow:hidden; }
+.card:after { content:""; position:absolute; width:95px; height:95px; right:-34px; top:-38px; border-radius:50%; background:rgba(77,163,255,.07); }
+.label { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.12em; font-weight:750; }
+.value { margin-top:9px; font-size:clamp(25px,3vw,31px); font-weight:760; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+.unit { color:var(--muted); font-size:12px; font-weight:550; margin-left:5px; letter-spacing:0; }
+.races { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; }
+.race-card { padding:17px 18px; position:relative; overflow:hidden; }
+.race-card.next { border-color:rgba(77,163,255,.65); background:linear-gradient(145deg,rgba(28,66,108,.72),rgba(17,28,46,.98)); }
+.race-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.race-tag { color:var(--blue-bright); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+.race-date { color:var(--muted); font-size:12px; margin-top:3px; }
+.race-days { margin-top:14px; font-size:29px; line-height:1.1; font-weight:800; letter-spacing:-.04em; color:var(--blue-bright); font-variant-numeric:tabular-nums; }
+.race-days small { font-size:12px; font-weight:600; color:var(--muted); letter-spacing:0; }
+.race-status { color:var(--muted); font-size:11px; margin-top:7px; }
+.panel { padding:18px; min-width:0; }
+.panel h2 { margin:0 0 14px; font-size:14px; }
+.chart-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.chart-box { position:relative; height:270px; }
+.chart-controls { display:flex; gap:6px; }
+.chip { appearance:none; border:1px solid var(--line); color:var(--muted); background:var(--surface-2); padding:5px 10px; border-radius:999px; font:inherit; font-size:11px; cursor:pointer; }
+.chip:hover,.chip.active { color:var(--text); border-color:var(--blue); background:rgba(77,163,255,.13); }
+.toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+.run-count { color:var(--muted); font-size:12px; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; min-width:760px; }
+th,td { text-align:right; padding:11px 10px; border-bottom:1px solid rgba(38,57,85,.75); white-space:nowrap; }
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2) { text-align:left; }
+th { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.10em; font-weight:750; }
+tr.run { cursor:pointer; transition:background .15s ease; }
+tr.run:hover { background:rgba(77,163,255,.08); }
+tr.run td:first-child:before { content:"›"; display:inline-block; width:17px; color:var(--blue-bright); font-size:17px; line-height:10px; }
+tr.run.open td:first-child:before { content:"⌄"; }
+.type-pill { display:inline-block; padding:3px 8px; border-radius:999px; color:#9ccaff; background:rgba(77,163,255,.12); font-size:10px; font-weight:700; }
+tr.laps>td { background:rgba(4,11,22,.35); padding:10px 12px 14px 28px; }
+tr.laps table { min-width:680px; }
+tr.laps table th,tr.laps table td { padding:7px 8px; font-size:11px; }
+.empty { color:var(--muted); text-align:center; padding:36px 0; }
+footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
+@media(max-width:850px) { .cards{grid-template-columns:repeat(2,minmax(0,1fr));} .chart-grid{grid-template-columns:1fr;} .races{grid-template-columns:1fr;} }
+@media(max-width:560px) { main{padding:24px 14px 42px;} header{flex-direction:column;} .sync-pill{align-self:flex-start;} .card{padding:14px;min-height:100px;} .panel{padding:14px;} .chart-box{height:245px;} .section-title{align-items:flex-start;flex-direction:column;} }
 </style>
 </head>
 <body>
 <main>
-  <h1>Running Dashboard</h1>
-  <p class="sub" id="sub"></p>
+  <header>
+    <div>
+      <div class="eyebrow">Personal performance</div>
+      <h1>Running Analytics</h1>
+      <p class="sub" id="sub">Your training, in one place.</p>
+    </div>
+    <div class="sync-pill"><span class="sync-dot"></span> GARMIN SYNC ACTIVE</div>
+  </header>
+
   <div class="cards">
     <div class="card"><div class="label">This week</div><div class="value" id="c-week">–</div></div>
     <div class="card"><div class="label">This month</div><div class="value" id="c-month">–</div></div>
-    <div class="card"><div class="label">All time</div><div class="value" id="c-all">–</div></div>
+    <div class="card"><div class="label">All-time distance</div><div class="value" id="c-all">–</div></div>
     <div class="card"><div class="label">Average pace</div><div class="value" id="c-pace">–</div></div>
   </div>
-  <div class="panel"><h2>Weekly mileage (last 12 weeks)</h2><div class="chart-box"><canvas id="weekly"></canvas></div></div>
-  <div class="panel"><h2>Pace vs. heart rate (last 60 runs)</h2><div class="chart-box"><canvas id="pacehr"></canvas></div></div>
-  <div class="panel"><h2>Recent runs</h2><div class="scroll"><table id="runs">
-    <thead><tr><th>Date</th><th>Type</th><th>Distance</th><th>Time</th><th>Pace</th><th>Avg HR</th><th>Max HR</th><th>Elev</th><th>Cadence</th></tr></thead>
-    <tbody></tbody></table></div></div>
+
+  <div class="section-title"><h2>Race countdown</h2><span class="section-note">The next start line is getting closer.</span></div>
+  <section class="races" id="races"></section>
+
+  <div class="section-title"><h2>Training trends</h2><span class="section-note">Select a time window to explore your training.</span></div>
+  <div class="chart-grid">
+    <section class="panel">
+      <div class="toolbar"><h2>Weekly distance</h2><div class="chart-controls" id="week-controls">
+        <button class="chip" data-weeks="4">4W</button><button class="chip" data-weeks="8">8W</button><button class="chip active" data-weeks="12">12W</button><button class="chip" data-weeks="26">26W</button>
+      </div></div>
+      <div class="chart-box"><canvas id="weekly"></canvas></div>
+    </section>
+    <section class="panel">
+      <h2>Pace vs. average heart rate</h2>
+      <div class="chart-box"><canvas id="pacehr"></canvas></div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:14px">
+    <div class="toolbar">
+      <div><h2 style="margin:0 0 3px">Run history</h2><div class="run-count" id="run-count"></div></div>
+      <div class="chart-controls" id="type-controls">
+        <button class="chip active" data-type="all">All runs</button><button class="chip" data-type="running">Road</button><button class="chip" data-type="trail_running">Trail</button>
+      </div>
+    </div>
+    <div class="scroll"><table id="runs">
+      <thead><tr><th>Date</th><th>Type</th><th>Distance</th><th>Time</th><th>Pace</th><th>Avg HR</th><th>Max HR</th><th>Elev</th><th>Cadence</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+  <footer>Private training dashboard · No GPS routes or activity names are stored · Updated from Garmin data</footer>
 </main>
+
 <script>
 const RUNS = __DATA__;
 const BUILT = "__BUILT__";
-
+const RACES = [
+  {name:"Phoenix Park Duathlon", date:"2027-04-18", kind:"Duathlon"},
+  {name:"Dublin Half Marathon", date:"2027-05-02", kind:"Half marathon"},
+  {name:"Gaelforce West 68", date:"2027-06-12", kind:"Adventure race"}
+];
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const pad = n => String(n).padStart(2, "0");
+const pad = n => String(n).padStart(2,"0");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const fmtPace = s => { if (!s) return "–"; let m = Math.floor(s/60), x = Math.round(s%60); if (x === 60) { m++; x = 0; } return `${m}:${pad(x)}`; };
-const fmtTime = s => { if (!s) return "–"; s = Math.round(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
-                       return h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`; };
-const fmtKm = k => k.toFixed(k >= 100 ? 0 : 1);
-const val = (v, suffix="") => (v === null || v === undefined) ? "–" : v + suffix;
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const typeLabel = t => ({running:"Run", trail_running:"Trail", treadmill_running:"Treadmill"}[t] || t || "Run");
-
-const runs = RUNS.map(r => ({...r, date: new Date(r.start)})).sort((a, b) => b.date - a.date);
+const fmtPace = s => { if (!s) return "–"; let m=Math.floor(s/60),x=Math.round(s%60); if(x===60){m++;x=0;} return `${m}:${pad(x)}`; };
+const fmtTime = s => { if (!s) return "–"; s=Math.round(s); const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60; return h?`${h}:${pad(m)}:${pad(x)}`:`${m}:${pad(x)}`; };
+const fmtKm = k => k.toFixed(k>=100?0:1);
+const val = (v,suffix="") => (v===null||v===undefined)?"–":v+suffix;
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const typeLabel = t => ({running:"Road",trail_running:"Trail"}[t]||"Run");
+const runs = RUNS.map(r=>({...r,date:new Date(r.start)})).sort((a,b)=>b.date-a.date);
+let weeklyChartInstance, paceChartInstance, selectedWeeks=12, selectedType="all";
 
 function weekStart(d) {
-  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); // Monday
+  const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  x.setDate(x.getDate()-((x.getDay()+6)%7));
   return x;
 }
-
 function summary() {
-  const now = new Date(), ws = ymd(weekStart(now));
-  const month = `${now.getFullYear()}-${pad(now.getMonth()+1)}`;
-  let week = 0, mon = 0, all = 0, time = 0;
-  for (const r of runs) {
-    all += r.distance_km; time += r.duration_s || 0;
-    if (ymd(weekStart(r.date)) === ws) week += r.distance_km;
-    if (ymd(r.date).startsWith(month)) mon += r.distance_km;
+  const now=new Date(), ws=ymd(weekStart(now)), month=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+  let week=0,mon=0,all=0,time=0;
+  for(const r of runs) {
+    all+=r.distance_km||0; time+=r.duration_s||0;
+    if(ymd(weekStart(r.date))===ws) week+=r.distance_km||0;
+    if(ymd(r.date).startsWith(month)) mon+=r.distance_km||0;
   }
-  const km = (id, v) => document.getElementById(id).innerHTML = `${fmtKm(v)}<span class="unit">km</span>`;
-  km("c-week", week); km("c-month", mon); km("c-all", all);
-  document.getElementById("c-pace").innerHTML = all ? `${fmtPace(time/all)}<span class="unit">/km</span>` : "–";
-  document.getElementById("sub").textContent = runs.length
-    ? `${runs.length} runs · latest run ${BUILT}` : `No runs yet · latest run ${BUILT}`;
+  const km=(id,v)=>document.getElementById(id).innerHTML=`${fmtKm(v)}<span class="unit">km</span>`;
+  km("c-week",week); km("c-month",mon); km("c-all",all);
+  document.getElementById("c-pace").innerHTML=all?`${fmtPace(time/all)}<span class="unit">/km</span>`:"–";
+  document.getElementById("sub").textContent=runs.length?`${runs.length} runs logged · latest run ${BUILT}`:`No runs synced yet · last build ${BUILT}`;
 }
-
+function renderRaces() {
+  const today=new Date(); today.setHours(0,0,0,0);
+  const items=RACES.map(r=>{
+    const d=new Date(r.date+"T00:00:00");
+    return {...r,days:Math.ceil((d-today)/86400000)};
+  });
+  const next=items.find(r=>r.days>=0);
+  document.getElementById("races").innerHTML=items.map(r=>{
+    const status=r.days<0?"Completed":r.days===0?"Race day":r===next?"Next race":"Upcoming";
+    const count=r.days<0?"Done":r.days===0?"TODAY":`${r.days}<small> days</small>`;
+    return `<article class="race-card ${r===next?"next":""}">
+      <div class="race-top"><span class="race-tag">${esc(r.kind)}</span>${r===next?'<span class="race-tag">NEXT UP</span>':""}</div>
+      <div style="font-weight:750;margin-top:8px">${esc(r.name)}</div>
+      <div class="race-date">${d.toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</div>
+      <div class="race-days">${count}</div><div class="race-status">${status}</div>
+    </article>`;
+  }).join("");
+}
 function weeklyChart() {
-  const start = weekStart(new Date()), keys = [], labels = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(start); d.setDate(d.getDate() - 7*i);
-    keys.push(ymd(d)); labels.push(d.toLocaleDateString(undefined, {month:"short", day:"numeric"}));
+  const start=weekStart(new Date()),keys=[],labels=[];
+  for(let i=selectedWeeks-1;i>=0;i--) {
+    const d=new Date(start); d.setDate(d.getDate()-7*i);
+    keys.push(ymd(d)); labels.push(d.toLocaleDateString(undefined,{month:"short",day:"numeric"}));
   }
-  const totals = Object.fromEntries(keys.map(k => [k, 0]));
-  for (const r of runs) { const k = ymd(weekStart(r.date)); if (k in totals) totals[k] += r.distance_km; }
-  new Chart(document.getElementById("weekly"), {
-    type: "bar",
-    data: { labels, datasets: [{ label: "km", data: keys.map(k => +totals[k].toFixed(1)),
-            backgroundColor: css("--accent"), borderRadius: 4 }] },
-    options: { responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{display:false}, tooltip:{callbacks:{title:i => "Week of " + i[0].label, label:c => `${c.parsed.y} km`}} },
-      scales:{ y:{ beginAtZero:true, title:{display:true, text:"km"}, grid:{color:css("--line")}, ticks:{color:css("--muted")} },
-               x:{ grid:{display:false}, ticks:{color:css("--muted")} } } }
+  const totals=Object.fromEntries(keys.map(k=>[k,0]));
+  for(const r of runs) { const k=ymd(weekStart(r.date)); if(k in totals) totals[k]+=r.distance_km||0; }
+  if(weeklyChartInstance) weeklyChartInstance.destroy();
+  weeklyChartInstance=new Chart(document.getElementById("weekly"),{
+    type:"bar",data:{labels,datasets:[{label:"Distance",data:keys.map(k=>+totals[k].toFixed(1)),backgroundColor:"rgba(77,163,255,.82)",hoverBackgroundColor:"#75b8ff",borderRadius:7,borderSkipped:false,maxBarThickness:34}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{displayColors:false,callbacks:{title:i=>"Week of "+i[0].label,label:c=>`${c.parsed.y} km`}}},
+      scales:{y:{beginAtZero:true,title:{display:true,text:"km",color:css("--muted")},grid:{color:"rgba(145,164,191,.12)"},ticks:{color:css("--muted")}},x:{grid:{display:false},ticks:{color:css("--muted"),maxRotation:0,autoSkip:true}}}}
   });
 }
-
 function paceHrChart() {
-  const pts = runs.filter(r => r.avg_pace_s_per_km).slice(0, 60).reverse();
-  new Chart(document.getElementById("pacehr"), {
-    type: "line",
-    data: { labels: pts.map(r => r.date.toLocaleDateString(undefined, {month:"short", day:"numeric"})),
-      datasets: [
-        { label:"Pace (min/km)", data: pts.map(r => r.avg_pace_s_per_km), yAxisID:"yPace",
-          borderColor: css("--accent"), backgroundColor: css("--accent"), tension:.25, pointRadius:3 },
-        { label:"Avg HR (bpm)", data: pts.map(r => r.avg_hr), yAxisID:"yHr",
-          borderColor: css("--accent2"), backgroundColor: css("--accent2"), tension:.25, pointRadius:3, spanGaps:true }
-      ] },
-    options: { responsive:true, maintainAspectRatio:false, interaction:{mode:"index", intersect:false},
-      plugins:{ legend:{labels:{color:css("--muted")}},
-        tooltip:{callbacks:{label:c => c.dataset.yAxisID === "yPace" ? `Pace ${fmtPace(c.parsed.y)}/km` : `Avg HR ${c.parsed.y} bpm`}} },
-      scales:{
-        yPace:{ position:"left", reverse:true, title:{display:true, text:"pace (min/km) – faster is up"},
-                ticks:{color:css("--muted"), callback:v => fmtPace(v)}, grid:{color:css("--line")} },
-        yHr:{ position:"right", title:{display:true, text:"avg HR (bpm)"}, ticks:{color:css("--muted")}, grid:{drawOnChartArea:false} },
-        x:{ ticks:{color:css("--muted"), maxTicksLimit:10}, grid:{display:false} } } }
+  const pts=runs.filter(r=>r.avg_pace_s_per_km).slice(0,60).reverse();
+  if(paceChartInstance) paceChartInstance.destroy();
+  paceChartInstance=new Chart(document.getElementById("pacehr"),{
+    type:"line",data:{labels:pts.map(r=>r.date.toLocaleDateString(undefined,{month:"short",day:"numeric"})),datasets:[
+      {label:"Pace (min/km)",data:pts.map(r=>r.avg_pace_s_per_km),yAxisID:"yPace",borderColor:"#58a6ff",backgroundColor:"rgba(88,166,255,.12)",tension:.3,pointRadius:3,pointHoverRadius:5,borderWidth:2},
+      {label:"Avg HR (bpm)",data:pts.map(r=>r.avg_hr),yAxisID:"yHr",borderColor:"#49d4e8",backgroundColor:"#49d4e8",tension:.3,pointRadius:3,pointHoverRadius:5,borderWidth:2,spanGaps:true}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
+      plugins:{legend:{labels:{color:css("--muted"),usePointStyle:true,boxWidth:7}},tooltip:{callbacks:{label:c=>c.dataset.yAxisID==="yPace"?`Pace ${fmtPace(c.parsed.y)}/km`:`Avg HR ${c.parsed.y??"–"} bpm`}}},
+      scales:{yPace:{position:"left",reverse:true,title:{display:true,text:"Pace · min/km",color:css("--muted")},ticks:{color:css("--muted"),callback:v=>fmtPace(v)},grid:{color:"rgba(145,164,191,.12)"}},
+        yHr:{position:"right",title:{display:true,text:"Heart rate · bpm",color:css("--muted")},ticks:{color:css("--muted")},grid:{drawOnChartArea:false}},
+        x:{ticks:{color:css("--muted"),maxTicksLimit:8},grid:{display:false}}}}
   });
 }
-
-function table() {
-  const body = document.querySelector("#runs tbody");
-  if (!runs.length) { body.innerHTML = `<tr><td colspan="9" class="empty">No runs synced yet.</td></tr>`; return; }
-  for (const r of runs.slice(0, 25)) {
-    const tr = document.createElement("tr"); tr.className = "run";
-    tr.innerHTML = `<td>${esc(r.date.toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric", year:"numeric"}))}</td>
-      <td>${esc(typeLabel(r.type))}</td><td>${r.distance_km.toFixed(2)} km</td><td>${fmtTime(r.duration_s)}</td>
+function renderTable() {
+  const body=document.querySelector("#runs tbody");
+  body.innerHTML="";
+  const filtered=runs.filter(r=>selectedType==="all"||r.type===selectedType);
+  document.getElementById("run-count").textContent=`Showing ${Math.min(filtered.length,50)} of ${filtered.length} ${filtered.length===1?"run":"runs"} · Select a run to view splits`;
+  if(!filtered.length){body.innerHTML='<tr><td colspan="9" class="empty">No runs in this category yet.</td></tr>';return;}
+  for(const r of filtered.slice(0,50)) {
+    const tr=document.createElement("tr"); tr.className="run";
+    tr.innerHTML=`<td>${esc(r.date.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))}</td>
+      <td><span class="type-pill">${esc(typeLabel(r.type))}</span></td><td>${Number(r.distance_km||0).toFixed(2)} km</td><td>${fmtTime(r.duration_s)}</td>
       <td>${fmtPace(r.avg_pace_s_per_km)}/km</td><td>${val(r.avg_hr)}</td><td>${val(r.max_hr)}</td>
-      <td>${val(r.elevation_gain_m, " m")}</td><td>${val(r.cadence_spm)}</td>`;
+      <td>${val(r.elevation_gain_m," m")}</td><td>${val(r.cadence_spm)}</td>`;
     body.appendChild(tr);
-    let detail = null;
-    tr.addEventListener("click", () => {
-      if (detail) { detail.remove(); detail = null; tr.classList.remove("open"); return; }
-      tr.classList.add("open");
-      detail = document.createElement("tr"); detail.className = "laps";
-      const rows = (r.laps || []).map(l => `<tr><td>${l.lap}</td><td>${l.distance_km.toFixed(2)} km</td><td>${fmtTime(l.duration_s)}</td>
+    let detail=null;
+    tr.addEventListener("click",()=>{
+      if(detail){detail.remove();detail=null;tr.classList.remove("open");return;}
+      tr.classList.add("open"); detail=document.createElement("tr"); detail.className="laps";
+      const rows=(r.laps||[]).map(l=>`<tr><td>${l.lap}</td><td>${Number(l.distance_km||0).toFixed(2)} km</td><td>${fmtTime(l.duration_s)}</td>
         <td>${fmtPace(l.pace_s_per_km)}/km</td><td>${val(l.avg_hr)}</td><td>${val(l.max_hr)}</td>
-        <td>${val(l.elevation_gain_m, " m")}</td><td>${val(l.cadence_spm)}</td></tr>`).join("");
-      detail.innerHTML = `<td colspan="9">` + (rows
-        ? `<table><thead><tr><th>Lap</th><th>Dist</th><th>Time</th><th>Pace</th><th>Avg HR</th><th>Max HR</th><th>Elev</th><th>Cadence</th></tr></thead><tbody>${rows}</tbody></table>`
-        : `<span class="empty">No lap data for this run.</span>`) + `</td>`;
+        <td>${val(l.elevation_gain_m," m")}</td><td>${val(l.cadence_spm)}</td></tr>`).join("");
+      detail.innerHTML=`<td colspan="9">`+(rows?`<table><thead><tr><th>Lap</th><th>Dist</th><th>Time</th><th>Pace</th><th>Avg HR</th><th>Max HR</th><th>Elev</th><th>Cadence</th></tr></thead><tbody>${rows}</tbody></table>`:'<span class="empty">No lap data for this run.</span>')+`</td>`;
       tr.after(detail);
     });
   }
 }
-
-summary(); weeklyChart(); paceHrChart(); table();
+document.getElementById("week-controls").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-weeks]"); if(!b)return;
+  selectedWeeks=Number(b.dataset.weeks);
+  document.querySelectorAll("#week-controls .chip").forEach(x=>x.classList.toggle("active",x===b));
+  weeklyChart();
+});
+document.getElementById("type-controls").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-type]"); if(!b)return;
+  selectedType=b.dataset.type;
+  document.querySelectorAll("#type-controls .chip").forEach(x=>x.classList.toggle("active",x===b));
+  renderTable();
+});
+summary(); renderRaces(); weeklyChart(); paceHrChart(); renderTable();
 </script>
 </body>
 </html>
 """
 
-
 def main() -> None:
     runs = []
     if DATA_FILE.exists() and DATA_FILE.read_text(encoding="utf-8").strip():
         runs = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    # Keep the page small: the table shows 25 runs, charts need <=60 runs of
-    # summary data, and totals need every run, so strip laps beyond the latest 25.
-    slim = [r if i < 25 else {**r, "laps": []} for i, r in enumerate(runs)]
-    payload = json.dumps(slim, separators=(",", ":")).replace("</", "<\\/")
+    # Keep all run summaries for totals/charts; lap detail is only needed for
+    # the latest 50 rows displayed in the dashboard.
+    slim = [r if i < 50 else {**r, "laps": []} for i, r in enumerate(runs)]
+    payload = json.dumps(slim, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     latest = max((r["start"] for r in runs), default="")
     built = latest.replace("T", " ")[:16] if latest else "none"
     html = TEMPLATE.replace("__DATA__", payload).replace("__BUILT__", built)
     OUT_FILE.write_text(html, encoding="utf-8")
     print(f"Wrote {OUT_FILE} with {len(runs)} runs.")
 
-
 if __name__ == "__main__":
     main()
+    
