@@ -86,7 +86,27 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
 .calendar-day .day-runs { display:block; color:var(--cyan); font-size:9px; font-weight:750; margin-top:5px; }
 .calendar-detail { min-height:42px; margin-top:12px; padding:10px 12px; border-radius:9px; background:rgba(4,11,22,.28); color:var(--muted); font-size:12px; }
 .calendar-detail strong { color:var(--text); }
-.calendar-run { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-top:1px solid var(--line); }
+.calendar-run { display:flex; width:100%; align-items:center; justify-content:space-between; gap:12px; padding:9px 0; border:0; border-top:1px solid var(--line); border-radius:0; background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; } .calendar-run span:last-child { color:var(--muted); white-space:nowrap; } .calendar-run:hover { color:var(--cyan); }
+
+/* Activity detail drawer */
+.drawer-backdrop { position:fixed; inset:0; z-index:90; background:rgba(2,8,18,.68); opacity:0; visibility:hidden; transition:opacity .25s,visibility .25s; }
+.drawer-backdrop.open { opacity:1; visibility:visible; }
+.activity-drawer { position:fixed; z-index:100; top:0; right:0; width:min(540px,100%); height:100dvh; overflow-y:auto; background:var(--surface); border-left:1px solid var(--line); padding:26px; transform:translateX(100%); transition:transform .28s ease; box-shadow:-20px 0 60px rgba(0,0,0,.35); }
+.activity-drawer.open { transform:translateX(0); }
+.drawer-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:22px; }
+.drawer-head h2 { margin:5px 0 0; font-size:23px; }
+.drawer-close { border:1px solid var(--line); background:var(--surface-2); color:var(--text); border-radius:9px; width:38px; height:38px; font-size:22px; cursor:pointer; }
+.drawer-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:18px 0 24px; }
+.drawer-stat { background:var(--surface-2); border:1px solid var(--line); border-radius:11px; padding:13px; }
+.drawer-stat span { display:block; color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
+.drawer-stat strong { display:block; margin-top:5px; font-size:20px; }
+.drawer-section { margin-top:24px; }
+.drawer-section h3 { font-size:14px; margin:0 0 12px; }
+.drawer-laps { width:100%; border-collapse:collapse; font-size:12px; }
+.drawer-laps th,.drawer-laps td { padding:9px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+.drawer-laps th:first-child,.drawer-laps td:first-child { text-align:left; }
+.drawer-empty { color:var(--muted); font-size:12px; line-height:1.6; padding:13px; background:var(--surface-2); border-radius:9px; }
+@media(max-width:560px) { .activity-drawer{padding:20px 16px;} .drawer-stats{gap:8px;} .drawer-stat{padding:11px;} .drawer-stat strong{font-size:18px;} }
 @media(max-width:850px) { .cards{grid-template-columns:repeat(2,minmax(0,1fr));} .chart-grid{grid-template-columns:1fr;} .races{grid-template-columns:1fr;} }
 @media(max-width:560px) { main{padding:24px 14px 42px;} header{flex-direction:column;} .sync-pill{align-self:flex-start;} .card{padding:14px;min-height:100px;} .panel{padding:14px;} .chart-box{height:245px;} .section-title{align-items:flex-start;flex-direction:column;} }
 </style>
@@ -162,6 +182,23 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
   </section>
   <footer>Private training dashboard · No GPS routes or activity names are stored · Updated from Garmin data</footer>
 </main>
+
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
+<aside class="activity-drawer" id="activity-drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <div class="eyebrow">Activity breakdown</div>
+      <h2 id="drawer-title">Run details</h2>
+      <div class="section-note" id="drawer-date"></div>
+    </div>
+    <button class="drawer-close" id="drawer-close" aria-label="Close activity details">×</button>
+  </div>
+  <div class="drawer-stats" id="drawer-stats"></div>
+  <section class="drawer-section">
+    <h3>Splits &amp; laps</h3>
+    <div id="drawer-laps"></div>
+  </section>
+</aside>
 
 <script>
 const RUNS = [{"id":25433602873,"start":"2026-12-18T12:15:16","type":"running","distance_km":5.312,"duration_s":1810.8,"avg_pace_s_per_km":340.9,"avg_hr":170.0,"max_hr":196.0,"elevation_gain_m":54.0,"cadence_spm":158.0,"laps":[{"lap":1,"distance_km":1.0,"duration_s":371.7,"pace_s_per_km":371.7,"avg_hr":141.0,"max_hr":167.0,"elevation_gain_m":36.0,"cadence_spm":154.0},{"lap":2,"distance_km":1.0,"duration_s":309.6,"pace_s_per_km":309.6,"avg_hr":173.0,"max_hr":196.0,"elevation_gain_m":12.0,"cadence_spm":161.0},{"lap":3,"distance_km":1.0,"duration_s":294.4,"pace_s_per_km":294.4,"avg_hr":182.0,"max_hr":196.0,"elevation_gain_m":0.0,"cadence_spm":162.0},{"lap":4,"distance_km":1.0,"duration_s":380.8,"pace_s_per_km":380.8,"avg_hr":178.0,"max_hr":185.0,"elevation_gain_m":2.0,"cadence_spm":157.0},{"lap":5,"distance_km":1.0,"duration_s":342.8,"pace_s_per_km":342.8,"avg_hr":177.0,"max_hr":183.0,"elevation_gain_m":2.0,"cadence_spm":158.0},{"lap":6,"distance_km":0.312,"duration_s":111.5,"pace_s_per_km":356.9,"avg_hr":177.0,"max_hr":181.0,"elevation_gain_m":2.0,"cadence_spm":157.0}]},{"id":25407116995,"start":"2026-12-15T17:39:02","type":"running","distance_km":4.995,"duration_s":1802.2,"avg_pace_s_per_km":360.8,"avg_hr":166.0,"max_hr":185.0,"elevation_gain_m":16.0,"cadence_spm":156.0,"laps":[{"lap":1,"distance_km":1.0,"duration_s":348.0,"pace_s_per_km":348.0,"avg_hr":129.0,"max_hr":143.0,"elevation_gain_m":4.0,"cadence_spm":153.0},{"lap":2,"distance_km":1.0,"duration_s":358.1,"pace_s_per_km":358.1,"avg_hr":170.0,"max_hr":180.0,"elevation_gain_m":0.0,"cadence_spm":156.0},{"lap":3,"distance_km":1.0,"duration_s":372.2,"pace_s_per_km":372.2,"avg_hr":172.0,"max_hr":178.0,"elevation_gain_m":2.0,"cadence_spm":156.0},{"lap":4,"distance_km":1.0,"duration_s":362.3,"pace_s_per_km":362.3,"avg_hr":177.0,"max_hr":181.0,"elevation_gain_m":5.0,"cadence_spm":157.0},{"lap":5,"distance_km":0.995,"duration_s":361.6,"pace_s_per_km":363.2,"avg_hr":180.0,"max_hr":185.0,"elevation_gain_m":4.0,"cadence_spm":158.0}]},{"id":25372447116,"start":"2026-12-12T10:18:20","type":"running","distance_km":6.091,"duration_s":2462.3,"avg_pace_s_per_km":404.3,"avg_hr":161.0,"max_hr":175.0,"elevation_gain_m":42.0,"cadence_spm":154.0,"laps":[{"lap":1,"distance_km":1.0,"duration_s":386.3,"pace_s_per_km":386.3,"avg_hr":139.0,"max_hr":150.0,"elevation_gain_m":0.0,"cadence_spm":153.0},{"lap":2,"distance_km":1.0,"duration_s":404.5,"pace_s_per_km":404.5,"avg_hr":159.0,"max_hr":170.0,"elevation_gain_m":9.0,"cadence_spm":153.0},{"lap":3,"distance_km":1.0,"duration_s":411.9,"pace_s_per_km":411.9,"avg_hr":169.0,"max_hr":175.0,"elevation_gain_m":16.0,"cadence_spm":154.0},{"lap":4,"distance_km":1.0,"duration_s":391.1,"pace_s_per_km":391.1,"avg_hr":164.0,"max_hr":173.0,"elevation_gain_m":2.0,"cadence_spm":156.0},{"lap":5,"distance_km":1.0,"duration_s":407.5,"pace_s_per_km":407.5,"avg_hr":167.0,"max_hr":171.0,"elevation_gain_m":0.0,"cadence_spm":155.0},{"lap":6,"distance_km":1.0,"duration_s":419.5,"pace_s_per_km":419.5,"avg_hr":168.0,"max_hr":173.0,"elevation_gain_m":12.0,"cadence_spm":155.0},{"lap":7,"distance_km":0.091,"duration_s":41.6,"pace_s_per_km":458.8,"avg_hr":172.0,"max_hr":174.0,"elevation_gain_m":2.0,"cadence_spm":147.0}]},{"id":25362135561,"start":"2026-12-11T12:11:14","type":"running","distance_km":5.181,"duration_s":1801.7,"avg_pace_s_per_km":347.8,"avg_hr":179.0,"max_hr":191.0,"elevation_gain_m":56.0,"cadence_spm":159.0,"laps":[{"lap":1,"distance_km":1.0,"duration_s":358.3,"pace_s_per_km":358.3,"avg_hr":169.0,"max_hr":187.0,"elevation_gain_m":33.0,"cadence_spm":154.0},{"lap":2,"distance_km":1.0,"duration_s":369.3,"pace_s_per_km":369.3,"avg_hr":186.0,"max_hr":191.0,"elevation_gain_m":20.0,"cadence_spm":157.0},{"lap":3,"distance_km":1.0,"duration_s":351.1,"pace_s_per_km":351.1,"avg_hr":181.0,"max_hr":186.0,"elevation_gain_m":2.0,"cadence_spm":159.0},{"lap":4,"distance_km":1.0,"duration_s":336.4,"pace_s_per_km":336.4,"avg_hr":176.0,"max_hr":179.0,"elevation_gain_m":0.0,"cadence_spm":162.0},{"lap":5,"distance_km":1.0,"duration_s":327.1,"pace_s_per_km":327.1,"avg_hr":184.0,"max_hr":188.0,"elevation_gain_m":0.0,"cadence_spm":162.0},{"lap":6,"distance_km":0.181,"duration_s":59.6,"pace_s_per_km":329.1,"avg_hr":186.0,"max_hr":187.0,"elevation_gain_m":0.0,"cadence_spm":162.0}]},{"id":-71107884050148,"start":"2026-12-08T05:35:28","type":"running","distance_km":8.809,"duration_s":3561.0,"avg_pace_s_per_km":404.2,"avg_hr":null,"max_hr":null,"elevation_gain_m":null,"cadence_spm":null,"laps":[]},{"id":25289325295,"start":"2026-12-04T12:21:13","type":"running","distance_km":5.105,"duration_s":1804.0,"avg_pace_s_per_km":353.4,"avg_hr":176.0,"max_hr":189.0,"elevation_gain_m":60.0,"cadence_spm":155.0,"laps":[{"lap":1,"distance_km":1.0,"duration_s":400.7,"pace_s_per_km":400.7,"avg_hr":164.0,"max_hr":184.0,"elevation_gain_m":36.0,"cadence_spm":150.0},{"lap":2,"distance_km":1.0,"duration_s":374.6,"pace_s_per_km":374.6,"avg_hr":183.0,"max_hr":187.0,"elevation_gain_m":20.0,"cadence_spm":154.0},{"lap":3,"distance_km":1.0,"duration_s":342.7,"pace_s_per_km":342.7,"avg_hr":178.0,"max_hr":182.0,"elevation_gain_m":2.0,"cadence_spm":156.0},{"lap":4,"distance_km":1.0,"duration_s":329.8,"pace_s_per_km":329.8,"avg_hr":176.0,"max_hr":179.0,"elevation_gain_m":0.0,"cadence_spm":157.0},{"lap":5,"distance_km":1.0,"duration_s":328.0,"pace_s_per_km":328.0,"avg_hr":182.0,"max_hr":188.0,"elevation_gain_m":2.0,"cadence_spm":159.0},{"lap":6,"distance_km":0.105,"duration_s":28.2,"pace_s_per_km":268.8,"avg_hr":188.0,"max_hr":189.0,"elevation_gain_m":0.0,"cadence_spm":164.0}]},{"id":-66929599195147,"start":"2026-12-01T17:11:46","type":"running","distance_km":4.885,"duration_s":1804.0,"avg_pace_s_per_km":369.3,"avg_hr":null,"max_hr":null,"elevation_gain_m":null,"cadence_spm":null,"laps":[]},{"id":-170343047632649,"start":"2026-11-28T10:36:55","type":"running","distance_km":6.695,"duration_s":2720.0,"avg_pace_s_per_km":406.2,"avg_hr":null,"max_hr":null,"elevation_gain_m":null,"cadence_spm":null,"laps":[]},{"id":-169842597341406,"start":"2026-11-27T12:25:11","type":"running","distance_km":5.055,"duration_s":1801.0,"avg_pace_s_per_km":356.3,"avg_hr":null,"max_hr":null,"elevation_gain_m":null,"cadence_spm":null,"laps":[]},{"id":25159922412,"start":"2026-11-21T10:30:14","type":"running","distance_km":5.05,"duration_s":1971.4,"avg_pace_s_per_km":390.3,"avg_hr":172.0,"max_hr":194.0,"elevation_gain_m":6.0,"cadence_spm":155.0,"laps":[{"lap":1,"distance_km":1.0,"duration_s":388.2,"pace_s_per_km":388.2,"avg_hr":132.0,"max_hr":143.0,"elevation_gain_m":0.0,"cadence_spm":152.0},{"lap":2,"distance_km":1.0,"duration_s":391.4,"pace_s_per_km":391.4,"avg_hr":163.0,"max_hr":186.0,"elevation_gain_m":0.0,"cadence_spm":156.0},{"lap":3,"distance_km":1.0,"duration_s":391.5,"pace_s_per_km":391.5,"avg_hr":188.0,"max_hr":194.0,"elevation_gain_m":4.0,"cadence_spm":155.0},{"lap":4,"distance_km":1.0,"duration_s":389.1,"pace_s_per_km":389.1,"avg_hr":188.0,"max_hr":194.0,"elevation_gain_m":0.0,"cadence_spm":155.0},{"lap":5,"distance_km":1.0,"duration_s":388.9,"pace_s_per_km":388.9,"avg_hr":187.0,"max_hr":193.0,"elevation_gain_m":2.0,"cadence_spm":155.0},{"lap":6,"distance_km":0.05,"duration_s":22.3,"pace_s_per_km":441.2,"avg_hr":192.0,"max_hr":192.0,"elevation_gain_m":0.0,"cadence_spm":155.0}]},{"id":25143111594,"start":"2026-11-20T15:58:48","type":"running","distance_km":4.977,"duration_s":1808.9,"avg_pace_s_per_km":363.5,"avg_hr":179.0,"max_hr":201.0,"elevation_gain_m":62.0,"cadence_spm":152.0,"laps":[{"lap":1,"distance_km":1.0,"duration_s":323.1,"pace_s_per_km":323.1,"avg_hr":null,"max_hr":null,"elevation_gain_m":0.0,"cadence_spm":149.0},{"lap":2,"distance_km":1.0,"duration_s":358.1,"pace_s_per_km":358.1,"avg_hr":139.0,"max_hr":153.0,"elevation_gain_m":7.0,"cadence_spm":153.0},{"lap":3,"distance_km":1.0,"duration_s":380.5,"pace_s_per_km":380.5,"avg_hr":188.0,"max_hr":201.0,"elevation_gain_m":24.0,"cadence_spm":151.0},{"lap":4,"distance_km":1.0,"duration_s":378.3,"pace_s_per_km":378.3,"avg_hr":188.0,"max_hr":195.0,"elevation_gain_m":10.0,"cadence_spm":152.0},{"lap":5,"distance_km":0.977,"duration_s":368.8,"pace_s_per_km":377.6,"avg_hr":191.0,"max_hr":199.0,"elevation_gain_m":22.0,"cadence_spm":153.0}]},{"id":-74940815760088,"start":"2026-11-13T12:05:41","type":"running","distance_km":4.657,"duration_s":1788.0,"avg_pace_s_per_km":383.9,"avg_hr":null,"max_hr":null,"elevation_gain_m":null,"cadence_spm":null,"laps":[]},{"id":25034020026,"start":"2026-11-10T17:20:33","type":"running","distance_km":4.566,"duration_s":1801.6,"avg_pace_s_per_km":394.6,"avg_hr":138.0,"max_hr":165.0,"elevation_gain_m":48.0,"cadence_spm":152.0,"laps":[{"lap":1,"distance_km":1.0,"duration_s":412.2,"pace_s_per_km":412.2,"avg_hr":142.0,"max_hr":165.0,"elevation_gain_m":28.0,"cadence_spm":149.0},{"lap":2,"distance_km":1.0,"duration_s":404.2,"pace_s_per_km":404.2,"avg_hr":142.0,"max_hr":151.0,"elevation_gain_m":18.0,"cadence_spm":153.0},{"lap":3,"distance_km":1.0,"duration_s":392.4,"pace_s_per_km":392.4,"avg_hr":133.0,"max_hr":142.0,"elevation_gain_m":2.0,"cadence_spm":156.0},{"lap":4,"distance_km":1.0,"duration_s":386.1,"pace_s_per_km":386.1,"avg_hr":132.0,"max_hr":140.0,"elevation_gain_m":0.0,"cadence_spm":148.0},{"lap":5,"distance_km":0.566,"duration_s":206.7,"pace_s_per_km":365.5,"avg_hr":145.0,"max_hr":151.0,"elevation_gain_m":0.0,"cadence_spm":158.0}]}];
@@ -248,6 +285,65 @@ function renderTrainingBlock() {
 let calendarMonth = new Date();
 calendarMonth = new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1);
 
+
+function openActivityDrawer(r) {
+  const drawer = document.getElementById("activity-drawer");
+  const backdrop = document.getElementById("drawer-backdrop");
+
+  document.getElementById("drawer-title").textContent =
+    `${Number(r.distance_km||0).toFixed(2)} km ${typeLabel(r.type)} run`;
+  document.getElementById("drawer-date").textContent =
+    r.date.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+
+  const stats = [
+    ["Distance",`${Number(r.distance_km||0).toFixed(2)} km`],
+    ["Duration",fmtTime(r.duration_s)],
+    ["Average pace",`${fmtPace(r.avg_pace_s_per_km)}/km`],
+    ["Average HR",r.avg_hr==null?"Unavailable":`${Math.round(r.avg_hr)} bpm`],
+    ["Maximum HR",r.max_hr==null?"Unavailable":`${Math.round(r.max_hr)} bpm`],
+    ["Elevation",r.elevation_gain_m==null?"Unavailable":`${Math.round(r.elevation_gain_m)} m`],
+    ["Cadence",r.cadence_spm==null?"Unavailable":`${Math.round(r.cadence_spm)} spm`]
+  ];
+
+  document.getElementById("drawer-stats").innerHTML = stats.map(([label,value]) =>
+    `<div class="drawer-stat"><span>${label}</span><strong>${esc(value)}</strong></div>`
+  ).join("");
+
+  const laps = r.laps || [];
+  const lapRows = laps.map(l => `
+    <tr>
+      <td>${esc(l.lap)}</td>
+      <td>${Number(l.distance_km||0).toFixed(2)} km</td>
+      <td>${fmtTime(l.duration_s)}</td>
+      <td>${fmtPace(l.pace_s_per_km)}</td>
+      <td>${l.avg_hr==null?"–":Math.round(l.avg_hr)}</td>
+    </tr>`).join("");
+
+  document.getElementById("drawer-laps").innerHTML = laps.length
+    ? `<div class="scroll"><table class="drawer-laps">
+        <thead><tr><th>Lap</th><th>Distance</th><th>Time</th><th>Pace</th><th>Avg HR</th></tr></thead>
+        <tbody>${lapRows}</tbody></table></div>`
+    : `<div class="drawer-empty">No lap or split data is available for this activity. This is normal for manually imported GPX runs.</div>`;
+
+  drawer.classList.add("open");
+  backdrop.classList.add("open");
+  drawer.setAttribute("aria-hidden","false");
+  document.body.style.overflow = "hidden";
+}
+
+function closeActivityDrawer() {
+  document.getElementById("activity-drawer").classList.remove("open");
+  document.getElementById("drawer-backdrop").classList.remove("open");
+  document.getElementById("activity-drawer").setAttribute("aria-hidden","true");
+  document.body.style.overflow = "";
+}
+
+document.getElementById("drawer-close").addEventListener("click",closeActivityDrawer);
+document.getElementById("drawer-backdrop").addEventListener("click",closeActivityDrawer);
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape") closeActivityDrawer();
+});
+
 function renderCalendarDetail(dateKey) {
   const dayRuns = runs.filter(r=>ymd(r.date)===dateKey);
   const d = new Date(dateKey+"T00:00:00");
@@ -258,7 +354,7 @@ function renderCalendarDetail(dateKey) {
     return;
   }
   detail.innerHTML = `<strong>${esc(heading)} · ${dayRuns.length} ${dayRuns.length===1?"run":"runs"}</strong>` +
-    dayRuns.map(r=>`<div class="calendar-run"><span>${esc(typeLabel(r.type))} · ${Number(r.distance_km||0).toFixed(2)} km</span><span>${fmtTime(r.duration_s)} · ${fmtPace(r.avg_pace_s_per_km)}/km</span></div>`).join("");
+    dayRuns.map(r=>`<button type="button" class="calendar-run" data-run-id="${esc(r.id)}"><span>${esc(typeLabel(r.type))} · ${Number(r.distance_km||0).toFixed(2)} km</span><span>${fmtTime(r.duration_s)} · ${fmtPace(r.avg_pace_s_per_km)}/km</span></button>`).join("");
 }
 
 function renderCalendar() {
@@ -317,7 +413,7 @@ function renderTable() {
   const body=document.querySelector("#runs tbody");
   body.innerHTML="";
   const filtered=runs.filter(r=>selectedType==="all"||r.type===selectedType);
-  document.getElementById("run-count").textContent=`Showing ${Math.min(filtered.length,50)} of ${filtered.length} ${filtered.length===1?"run":"runs"} · Select a run to view splits`;
+  document.getElementById("run-count").textContent=`Showing ${Math.min(filtered.length,50)} of ${filtered.length} ${filtered.length===1?"run":"runs"} · Select a run to view details`;
   if(!filtered.length){body.innerHTML='<tr><td colspan="9" class="empty">No runs in this category yet.</td></tr>';return;}
   for(const r of filtered.slice(0,50)) {
     const tr=document.createElement("tr"); tr.className="run";
@@ -325,17 +421,8 @@ function renderTable() {
       <td><span class="type-pill">${esc(typeLabel(r.type))}</span></td><td>${Number(r.distance_km||0).toFixed(2)} km</td><td>${fmtTime(r.duration_s)}</td>
       <td>${fmtPace(r.avg_pace_s_per_km)}/km</td><td>${val(r.avg_hr)}</td><td>${val(r.max_hr)}</td>
       <td>${val(r.elevation_gain_m," m")}</td><td>${val(r.cadence_spm)}</td>`;
+    tr.addEventListener("click",()=>openActivityDrawer(r));
     body.appendChild(tr);
-    let detail=null;
-    tr.addEventListener("click",()=>{
-      if(detail){detail.remove();detail=null;tr.classList.remove("open");return;}
-      tr.classList.add("open"); detail=document.createElement("tr"); detail.className="laps";
-      const rows=(r.laps||[]).map(l=>`<tr><td>${l.lap}</td><td>${Number(l.distance_km||0).toFixed(2)} km</td><td>${fmtTime(l.duration_s)}</td>
-        <td>${fmtPace(l.pace_s_per_km)}/km</td><td>${val(l.avg_hr)}</td><td>${val(l.max_hr)}</td>
-        <td>${val(l.elevation_gain_m," m")}</td><td>${val(l.cadence_spm)}</td></tr>`).join("");
-      detail.innerHTML=`<td colspan="9">`+(rows?`<table><thead><tr><th>Lap</th><th>Dist</th><th>Time</th><th>Pace</th><th>Avg HR</th><th>Max HR</th><th>Elev</th><th>Cadence</th></tr></thead><tbody>${rows}</tbody></table>`:'<span class="empty">No lap data for this run.</span>')+`</td>`;
-      tr.after(detail);
-    });
   }
 }
 document.getElementById("week-controls").addEventListener("click",e=>{
@@ -355,6 +442,12 @@ document.getElementById("calendar-next").addEventListener("click",()=>{calendarM
 document.getElementById("calendar-grid").addEventListener("click",e=>{
   const day=e.target.closest("button[data-date]");
   if(day) renderCalendarDetail(day.dataset.date);
+});
+document.getElementById("calendar-detail").addEventListener("click",e=>{
+  const item=e.target.closest("button[data-run-id]");
+  if(!item)return;
+  const r=runs.find(run=>String(run.id)===item.dataset.runId);
+  if(r) openActivityDrawer(r);
 });
 summary(); renderRaces(); renderTrainingBlock(); renderCalendar(); weeklyChart(); paceHrChart(); renderTable();
 </script>

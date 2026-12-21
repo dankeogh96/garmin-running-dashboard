@@ -94,7 +94,27 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
 .calendar-day .day-runs { display:block; color:var(--cyan); font-size:9px; font-weight:750; margin-top:5px; }
 .calendar-detail { min-height:42px; margin-top:12px; padding:10px 12px; border-radius:9px; background:rgba(4,11,22,.28); color:var(--muted); font-size:12px; }
 .calendar-detail strong { color:var(--text); }
-.calendar-run { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-top:1px solid var(--line); }
+.calendar-run { display:flex; width:100%; align-items:center; justify-content:space-between; gap:12px; padding:9px 0; border:0; border-top:1px solid var(--line); border-radius:0; background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; } .calendar-run span:last-child { color:var(--muted); white-space:nowrap; } .calendar-run:hover { color:var(--cyan); }
+
+/* Activity detail drawer */
+.drawer-backdrop { position:fixed; inset:0; z-index:90; background:rgba(2,8,18,.68); opacity:0; visibility:hidden; transition:opacity .25s,visibility .25s; }
+.drawer-backdrop.open { opacity:1; visibility:visible; }
+.activity-drawer { position:fixed; z-index:100; top:0; right:0; width:min(540px,100%); height:100dvh; overflow-y:auto; background:var(--surface); border-left:1px solid var(--line); padding:26px; transform:translateX(100%); transition:transform .28s ease; box-shadow:-20px 0 60px rgba(0,0,0,.35); }
+.activity-drawer.open { transform:translateX(0); }
+.drawer-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:22px; }
+.drawer-head h2 { margin:5px 0 0; font-size:23px; }
+.drawer-close { border:1px solid var(--line); background:var(--surface-2); color:var(--text); border-radius:9px; width:38px; height:38px; font-size:22px; cursor:pointer; }
+.drawer-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:18px 0 24px; }
+.drawer-stat { background:var(--surface-2); border:1px solid var(--line); border-radius:11px; padding:13px; }
+.drawer-stat span { display:block; color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
+.drawer-stat strong { display:block; margin-top:5px; font-size:20px; }
+.drawer-section { margin-top:24px; }
+.drawer-section h3 { font-size:14px; margin:0 0 12px; }
+.drawer-laps { width:100%; border-collapse:collapse; font-size:12px; }
+.drawer-laps th,.drawer-laps td { padding:9px 6px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+.drawer-laps th:first-child,.drawer-laps td:first-child { text-align:left; }
+.drawer-empty { color:var(--muted); font-size:12px; line-height:1.6; padding:13px; background:var(--surface-2); border-radius:9px; }
+@media(max-width:560px) { .activity-drawer{padding:20px 16px;} .drawer-stats{gap:8px;} .drawer-stat{padding:11px;} .drawer-stat strong{font-size:18px;} }
 @media(max-width:850px) { .cards{grid-template-columns:repeat(2,minmax(0,1fr));} .chart-grid{grid-template-columns:1fr;} .races{grid-template-columns:1fr;} }
 @media(max-width:560px) { main{padding:24px 14px 42px;} header{flex-direction:column;} .sync-pill{align-self:flex-start;} .card{padding:14px;min-height:100px;} .panel{padding:14px;} .chart-box{height:245px;} .section-title{align-items:flex-start;flex-direction:column;} }
 </style>
@@ -170,6 +190,23 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
   </section>
   <footer>Private training dashboard · No GPS routes or activity names are stored · Updated from Garmin data</footer>
 </main>
+
+<div class="drawer-backdrop" id="drawer-backdrop"></div>
+<aside class="activity-drawer" id="activity-drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <div class="eyebrow">Activity breakdown</div>
+      <h2 id="drawer-title">Run details</h2>
+      <div class="section-note" id="drawer-date"></div>
+    </div>
+    <button class="drawer-close" id="drawer-close" aria-label="Close activity details">×</button>
+  </div>
+  <div class="drawer-stats" id="drawer-stats"></div>
+  <section class="drawer-section">
+    <h3>Splits &amp; laps</h3>
+    <div id="drawer-laps"></div>
+  </section>
+</aside>
 
 <script>
 const RUNS = __DATA__;
@@ -256,6 +293,65 @@ function renderTrainingBlock() {
 let calendarMonth = new Date();
 calendarMonth = new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1);
 
+
+function openActivityDrawer(r) {
+  const drawer = document.getElementById("activity-drawer");
+  const backdrop = document.getElementById("drawer-backdrop");
+
+  document.getElementById("drawer-title").textContent =
+    `${Number(r.distance_km||0).toFixed(2)} km ${typeLabel(r.type)} run`;
+  document.getElementById("drawer-date").textContent =
+    r.date.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+
+  const stats = [
+    ["Distance",`${Number(r.distance_km||0).toFixed(2)} km`],
+    ["Duration",fmtTime(r.duration_s)],
+    ["Average pace",`${fmtPace(r.avg_pace_s_per_km)}/km`],
+    ["Average HR",r.avg_hr==null?"Unavailable":`${Math.round(r.avg_hr)} bpm`],
+    ["Maximum HR",r.max_hr==null?"Unavailable":`${Math.round(r.max_hr)} bpm`],
+    ["Elevation",r.elevation_gain_m==null?"Unavailable":`${Math.round(r.elevation_gain_m)} m`],
+    ["Cadence",r.cadence_spm==null?"Unavailable":`${Math.round(r.cadence_spm)} spm`]
+  ];
+
+  document.getElementById("drawer-stats").innerHTML = stats.map(([label,value]) =>
+    `<div class="drawer-stat"><span>${label}</span><strong>${esc(value)}</strong></div>`
+  ).join("");
+
+  const laps = r.laps || [];
+  const lapRows = laps.map(l => `
+    <tr>
+      <td>${esc(l.lap)}</td>
+      <td>${Number(l.distance_km||0).toFixed(2)} km</td>
+      <td>${fmtTime(l.duration_s)}</td>
+      <td>${fmtPace(l.pace_s_per_km)}</td>
+      <td>${l.avg_hr==null?"–":Math.round(l.avg_hr)}</td>
+    </tr>`).join("");
+
+  document.getElementById("drawer-laps").innerHTML = laps.length
+    ? `<div class="scroll"><table class="drawer-laps">
+        <thead><tr><th>Lap</th><th>Distance</th><th>Time</th><th>Pace</th><th>Avg HR</th></tr></thead>
+        <tbody>${lapRows}</tbody></table></div>`
+    : `<div class="drawer-empty">No lap or split data is available for this activity. This is normal for manually imported GPX runs.</div>`;
+
+  drawer.classList.add("open");
+  backdrop.classList.add("open");
+  drawer.setAttribute("aria-hidden","false");
+  document.body.style.overflow = "hidden";
+}
+
+function closeActivityDrawer() {
+  document.getElementById("activity-drawer").classList.remove("open");
+  document.getElementById("drawer-backdrop").classList.remove("open");
+  document.getElementById("activity-drawer").setAttribute("aria-hidden","true");
+  document.body.style.overflow = "";
+}
+
+document.getElementById("drawer-close").addEventListener("click",closeActivityDrawer);
+document.getElementById("drawer-backdrop").addEventListener("click",closeActivityDrawer);
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape") closeActivityDrawer();
+});
+
 function renderCalendarDetail(dateKey) {
   const dayRuns = runs.filter(r=>ymd(r.date)===dateKey);
   const d = new Date(dateKey+"T00:00:00");
@@ -266,7 +362,7 @@ function renderCalendarDetail(dateKey) {
     return;
   }
   detail.innerHTML = `<strong>${esc(heading)} · ${dayRuns.length} ${dayRuns.length===1?"run":"runs"}</strong>` +
-    dayRuns.map(r=>`<div class="calendar-run"><span>${esc(typeLabel(r.type))} · ${Number(r.distance_km||0).toFixed(2)} km</span><span>${fmtTime(r.duration_s)} · ${fmtPace(r.avg_pace_s_per_km)}/km</span></div>`).join("");
+    dayRuns.map(r=>`<button type="button" class="calendar-run" data-run-id="${esc(r.id)}"><span>${esc(typeLabel(r.type))} · ${Number(r.distance_km||0).toFixed(2)} km</span><span>${fmtTime(r.duration_s)} · ${fmtPace(r.avg_pace_s_per_km)}/km</span></button>`).join("");
 }
 
 function renderCalendar() {
@@ -325,7 +421,7 @@ function renderTable() {
   const body=document.querySelector("#runs tbody");
   body.innerHTML="";
   const filtered=runs.filter(r=>selectedType==="all"||r.type===selectedType);
-  document.getElementById("run-count").textContent=`Showing ${Math.min(filtered.length,50)} of ${filtered.length} ${filtered.length===1?"run":"runs"} · Select a run to view splits`;
+  document.getElementById("run-count").textContent=`Showing ${Math.min(filtered.length,50)} of ${filtered.length} ${filtered.length===1?"run":"runs"} · Select a run to view details`;
   if(!filtered.length){body.innerHTML='<tr><td colspan="9" class="empty">No runs in this category yet.</td></tr>';return;}
   for(const r of filtered.slice(0,50)) {
     const tr=document.createElement("tr"); tr.className="run";
@@ -333,17 +429,8 @@ function renderTable() {
       <td><span class="type-pill">${esc(typeLabel(r.type))}</span></td><td>${Number(r.distance_km||0).toFixed(2)} km</td><td>${fmtTime(r.duration_s)}</td>
       <td>${fmtPace(r.avg_pace_s_per_km)}/km</td><td>${val(r.avg_hr)}</td><td>${val(r.max_hr)}</td>
       <td>${val(r.elevation_gain_m," m")}</td><td>${val(r.cadence_spm)}</td>`;
+    tr.addEventListener("click",()=>openActivityDrawer(r));
     body.appendChild(tr);
-    let detail=null;
-    tr.addEventListener("click",()=>{
-      if(detail){detail.remove();detail=null;tr.classList.remove("open");return;}
-      tr.classList.add("open"); detail=document.createElement("tr"); detail.className="laps";
-      const rows=(r.laps||[]).map(l=>`<tr><td>${l.lap}</td><td>${Number(l.distance_km||0).toFixed(2)} km</td><td>${fmtTime(l.duration_s)}</td>
-        <td>${fmtPace(l.pace_s_per_km)}/km</td><td>${val(l.avg_hr)}</td><td>${val(l.max_hr)}</td>
-        <td>${val(l.elevation_gain_m," m")}</td><td>${val(l.cadence_spm)}</td></tr>`).join("");
-      detail.innerHTML=`<td colspan="9">`+(rows?`<table><thead><tr><th>Lap</th><th>Dist</th><th>Time</th><th>Pace</th><th>Avg HR</th><th>Max HR</th><th>Elev</th><th>Cadence</th></tr></thead><tbody>${rows}</tbody></table>`:'<span class="empty">No lap data for this run.</span>')+`</td>`;
-      tr.after(detail);
-    });
   }
 }
 document.getElementById("week-controls").addEventListener("click",e=>{
@@ -363,6 +450,12 @@ document.getElementById("calendar-next").addEventListener("click",()=>{calendarM
 document.getElementById("calendar-grid").addEventListener("click",e=>{
   const day=e.target.closest("button[data-date]");
   if(day) renderCalendarDetail(day.dataset.date);
+});
+document.getElementById("calendar-detail").addEventListener("click",e=>{
+  const item=e.target.closest("button[data-run-id]");
+  if(!item)return;
+  const r=runs.find(run=>String(run.id)===item.dataset.runId);
+  if(r) openActivityDrawer(r);
 });
 summary(); renderRaces(); renderTrainingBlock(); renderCalendar(); weeklyChart(); paceHrChart(); renderTable();
 </script>
