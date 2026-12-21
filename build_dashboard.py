@@ -122,6 +122,23 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
 @media(max-width:560px) { .activity-drawer{padding:20px 16px;} .drawer-stats{gap:8px;} .drawer-stat{padding:11px;} .drawer-stat strong{font-size:18px;} }
 @media(max-width:850px) { .cards{grid-template-columns:repeat(2,minmax(0,1fr));} .chart-grid{grid-template-columns:1fr;} .races{grid-template-columns:1fr;} }
 @media(max-width:560px) { main{padding:24px 14px 42px;} header{flex-direction:column;} .sync-pill{align-self:flex-start;} .card{padding:14px;min-height:100px;} .panel{padding:14px;} .chart-box{height:245px;} .section-title{align-items:flex-start;flex-direction:column;} }
+
+/* Overview / Performance navigation */
+.page-tabs { display:flex; gap:7px; padding:5px; margin:0 0 24px; width:fit-content; max-width:100%; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
+.page-tab { border:0; border-radius:8px; padding:9px 17px; color:var(--muted); background:transparent; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.page-tab.active { color:var(--text); background:rgba(77,163,255,.16); box-shadow:inset 0 0 0 1px rgba(77,163,255,.3); }
+.page[hidden] { display:none !important; }
+.performance-intro { margin:0 0 18px; color:var(--muted); font-size:13px; }
+.performance-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; }
+.performance-grid .card { min-height:112px; }
+.performance-grid .block-note { line-height:1.45; }
+.performance-chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.performance-chart-grid .panel { min-width:0; }
+.performance-chart-grid .wide { grid-column:1 / -1; }
+.performance-chart-grid .chart-box { height:280px; }
+.performance-footnote { color:var(--muted); font-size:11px; line-height:1.6; margin-top:10px; }
+@media(max-width:850px) { .performance-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .performance-chart-grid { grid-template-columns:1fr; } .performance-chart-grid .wide { grid-column:auto; } }
+@media(max-width:560px) { .page-tabs { width:100%; } .page-tab { flex:1; } .performance-grid .card { padding:14px; } .performance-chart-grid .chart-box { height:245px; } }
 </style>
 </head>
 <body>
@@ -135,6 +152,12 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
     <div class="sync-pill"><span class="sync-dot"></span> GARMIN SYNC ACTIVE</div>
   </header>
 
+  <nav class="page-tabs" aria-label="Dashboard pages">
+    <button class="page-tab active" type="button" data-page="overview">Overview</button>
+    <button class="page-tab" type="button" data-page="performance">Performance</button>
+  </nav>
+
+  <section class="page" id="overview-page">
   <div class="cards">
     <div class="card"><div class="label">This week</div><div class="value" id="c-week">–</div></div>
     <div class="card"><div class="label">This month</div><div class="value" id="c-month">–</div></div>
@@ -194,6 +217,43 @@ footer { margin-top:22px; text-align:center; color:#647995; font-size:11px; }
     </table></div>
   </section>
   <footer>Private training dashboard · No GPS routes or activity names are stored · Updated from Garmin data</footer>
+  </section>
+
+  <section class="page" id="performance-page" hidden>
+    <div class="section-title" style="margin-top:0"><h2>Training performance</h2><span class="section-note">Consistency, time and aerobic development.</span></div>
+    <p class="performance-intro">A broader view of your running block. The emphasis is on building a repeatable routine, not chasing pace or weekly distance.</p>
+
+    <div class="performance-grid">
+      <div class="card"><div class="label">Total running time</div><div class="value" id="perf-total-time">–</div><div class="block-note">Across all logged runs</div></div>
+      <div class="card"><div class="label">Average runs / week</div><div class="value" id="perf-runs-week">–</div><div class="block-note">Since the training block began</div></div>
+      <div class="card"><div class="label">Weeks on target</div><div class="value" id="perf-target-weeks">–</div><div class="block-note" id="perf-target-note">Weeks with at least 2 runs</div></div>
+      <div class="card"><div class="label">Longest run</div><div class="value" id="perf-longest">–</div><div class="block-note" id="perf-longest-note">Distance · duration</div></div>
+    </div>
+
+    <div class="section-title"><h2>Consistency & training time</h2><span class="section-note">Weekly view · Monday to Sunday</span></div>
+    <div class="performance-chart-grid">
+      <section class="panel">
+        <h2>Runs per week</h2>
+        <div class="chart-box"><canvas id="perf-consistency"></canvas></div>
+        <div class="performance-footnote">The dashed target represents your goal of two runs per week.</div>
+      </section>
+      <section class="panel">
+        <h2>Running time per week</h2>
+        <div class="chart-box"><canvas id="perf-duration"></canvas></div>
+        <div class="performance-footnote">Time is a useful measure of training load while you build consistency.</div>
+      </section>
+      <section class="panel">
+        <h2>Pace progression</h2>
+        <div class="chart-box"><canvas id="perf-pace"></canvas></div>
+        <div class="performance-footnote">Pace is affected by terrain, hills and effort. Treat this as context, not a target.</div>
+      </section>
+      <section class="panel">
+        <h2>Aerobic data</h2>
+        <div class="chart-box"><canvas id="perf-aerobic"></canvas></div>
+        <div class="performance-footnote">Only activities with recorded heart-rate data are included. GPX imports without HR are excluded.</div>
+      </section>
+    </div>
+  </section>
 </main>
 
 <div class="drawer-backdrop" id="drawer-backdrop"></div>
@@ -234,6 +294,8 @@ const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">
 const typeLabel = t => ({running:"Road",trail_running:"Trail"}[t]||"Run");
 const runs = RUNS.map(r=>({...r,date:new Date(r.start)})).sort((a,b)=>b.date-a.date);
 let weeklyChartInstance, paceChartInstance, selectedWeeks=8, selectedType="all";
+let performanceCharts = {};
+let performanceRendered = false;
 
 function weekStart(d) {
   const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
@@ -422,6 +484,105 @@ function paceHrChart() {
         x:{ticks:{color:css("--muted"),maxTicksLimit:8},grid:{display:false}}}}
   });
 }
+
+function renderPerformance() {
+  const blockRuns = runs.filter(r => ymd(r.date) >= BLOCK_START);
+  const allTimeSeconds = runs.reduce((sum,r) => sum + (r.duration_s || 0), 0);
+  const longest = runs.reduce((best,r) => (r.distance_km || 0) > (best?.distance_km || 0) ? r : best, null);
+
+  const blockStart = new Date(BLOCK_START + "T00:00:00");
+  const firstWeek = weekStart(blockStart);
+  const currentWeek = weekStart(new Date());
+  const weekCount = Math.max(1, Math.floor((currentWeek - firstWeek) / 604800000) + 1);
+  const completedWeeks = Math.max(0, weekCount - 1);
+
+  const labels = [];
+  const counts = [];
+  const hours = [];
+
+  for (let i=0; i<weekCount; i++) {
+    const ws = new Date(firstWeek);
+    ws.setDate(ws.getDate() + i*7);
+    const we = new Date(ws);
+    we.setDate(we.getDate() + 7);
+    const weeklyRuns = blockRuns.filter(r => r.date >= ws && r.date < we);
+    labels.push(ws.toLocaleDateString(undefined,{month:"short",day:"numeric"}));
+    counts.push(weeklyRuns.length);
+    hours.push(+(weeklyRuns.reduce((sum,r) => sum + (r.duration_s || 0),0) / 3600).toFixed(2));
+  }
+
+  let weeksHit = 0;
+  for (let i=0; i<completedWeeks; i++) {
+    if (counts[i] >= WEEKLY_TARGET) weeksHit++;
+  }
+
+  document.getElementById("perf-total-time").textContent = fmtTime(allTimeSeconds);
+  document.getElementById("perf-runs-week").textContent = (blockRuns.length / weekCount).toFixed(1);
+  document.getElementById("perf-target-weeks").textContent = completedWeeks ? `${weeksHit}/${completedWeeks}` : "–";
+  document.getElementById("perf-target-note").textContent = completedWeeks
+    ? `${weeksHit} of ${completedWeeks} completed weeks hit the 2-run target`
+    : "Your first completed week will appear here";
+
+  document.getElementById("perf-longest").textContent = longest
+    ? `${(longest.distance_km || 0).toFixed(2)} km` : "–";
+  document.getElementById("perf-longest-note").textContent = longest
+    ? `${fmtTime(longest.duration_s)} · ${longest.date.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}`
+    : "No runs logged yet";
+
+  for (const chart of Object.values(performanceCharts)) chart.destroy();
+  performanceCharts = {};
+
+  const chartText = css("--muted");
+  const grid = "rgba(145,164,191,.12)";
+  const commonScales = {
+    x:{grid:{display:false},ticks:{color:chartText,maxRotation:0,autoSkip:true}},
+    y:{beginAtZero:true,grid:{color:grid},ticks:{color:chartText}}
+  };
+
+  performanceCharts.consistency = new Chart(document.getElementById("perf-consistency"),{
+    type:"bar",
+    data:{labels,datasets:[
+      {type:"bar",label:"Runs",data:counts,backgroundColor:"rgba(77,163,255,.82)",hoverBackgroundColor:"#75b8ff",borderRadius:7,borderSkipped:false,maxBarThickness:34},
+      {type:"line",label:"Target",data:labels.map(() => WEEKLY_TARGET),borderColor:"#49d4e8",borderDash:[6,5],borderWidth:2,pointRadius:0,fill:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
+      plugins:{legend:{labels:{color:chartText,usePointStyle:true,boxWidth:7}}},
+      scales:{...commonScales,y:{...commonScales.y,ticks:{color:chartText,stepSize:1,precision:0}}}}
+  });
+
+  performanceCharts.duration = new Chart(document.getElementById("perf-duration"),{
+    type:"bar",
+    data:{labels,datasets:[{label:"Hours",data:hours,backgroundColor:"rgba(73,212,232,.72)",hoverBackgroundColor:"#49d4e8",borderRadius:7,borderSkipped:false,maxBarThickness:34}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(1)} hours`}}},
+      scales:{...commonScales,y:{...commonScales.y,title:{display:true,text:"Hours",color:chartText}}}}
+  });
+
+  const paceRuns = blockRuns.filter(r => r.avg_pace_s_per_km).slice().reverse();
+  performanceCharts.pace = new Chart(document.getElementById("perf-pace"),{
+    type:"line",
+    data:{labels:paceRuns.map(r=>r.date.toLocaleDateString(undefined,{month:"short",day:"numeric"})),
+      datasets:[{label:"Average pace",data:paceRuns.map(r=>r.avg_pace_s_per_km),borderColor:"#58a6ff",backgroundColor:"rgba(88,166,255,.12)",tension:.3,pointRadius:3,pointHoverRadius:5,borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${fmtPace(c.parsed.y)} /km`}}},
+      scales:{y:{reverse:true,grid:{color:grid},ticks:{color:chartText,callback:v=>fmtPace(v)},title:{display:true,text:"Pace · min/km",color:chartText}},
+        x:{grid:{display:false},ticks:{color:chartText,maxTicksLimit:8}}}}
+  });
+
+  const hrRuns = blockRuns.filter(r => r.avg_pace_s_per_km && r.avg_hr);
+  performanceCharts.aerobic = new Chart(document.getElementById("perf-aerobic"),{
+    type:"scatter",
+    data:{datasets:[{label:"Run",data:hrRuns.map(r=>({x:r.avg_pace_s_per_km,y:r.avg_hr})),
+      backgroundColor:"rgba(73,212,232,.8)",borderColor:"#49d4e8",pointRadius:5,pointHoverRadius:7}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${fmtPace(c.parsed.x)} /km · ${c.parsed.y} bpm`}}},
+      scales:{x:{type:"linear",reverse:true,grid:{color:grid},ticks:{color:chartText,callback:v=>fmtPace(v)},title:{display:true,text:"Pace · min/km",color:chartText}},
+        y:{beginAtZero:false,grid:{color:grid},ticks:{color:chartText},title:{display:true,text:"Average HR · bpm",color:chartText}}}}
+  });
+
+  performanceRendered = true;
+}
+
 function renderTable() {
   const body=document.querySelector("#runs tbody");
   body.innerHTML="";
@@ -462,6 +623,16 @@ document.getElementById("calendar-detail").addEventListener("click",e=>{
   const r=runs.find(run=>String(run.id)===item.dataset.runId);
   if(r) openActivityDrawer(r);
 });
+document.querySelector(".page-tabs").addEventListener("click",e=>{
+  const button = e.target.closest("button[data-page]");
+  if (!button) return;
+  const page = button.dataset.page;
+  document.getElementById("overview-page").hidden = page !== "overview";
+  document.getElementById("performance-page").hidden = page !== "performance";
+  document.querySelectorAll(".page-tab").forEach(tab => tab.classList.toggle("active",tab === button));
+  if (page === "performance" && !performanceRendered) renderPerformance();
+});
+
 summary(); renderRaces(); renderTrainingBlock(); renderCalendar(); weeklyChart(); paceHrChart(); renderTable();
 </script>
 </body>
